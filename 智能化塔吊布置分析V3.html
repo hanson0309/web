@@ -1,0 +1,3503 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能化塔吊布置分析系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f0f4f8;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 380px;
+            background: linear-gradient(180deg, #1a3a8f 0%, #0d1b4e 100%);
+            color: white;
+            padding: 25px 20px;
+            overflow-y: auto;
+            box-shadow: 3px 0 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .main-content {
+            flex: 1;
+            padding: 25px;
+            overflow-y: auto;
+        }
+        
+        .header {
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .header h1 {
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .section-title i {
+            color: #4dabf7;
+        }
+        
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        .input-group label {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 6px;
+            opacity: 0.9;
+        }
+        
+        .input-group input, .input-group select, .input-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .input-group input:focus, .input-group select:focus, .input-group textarea:focus {
+            outline: none;
+            background-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 0 2px rgba(77, 171, 247, 0.5);
+        }
+        
+        .input-group input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 10px 20px;
+            background: linear-gradient(90deg, #4dabf7 0%, #339af0 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            text-decoration: none;
+        }
+        
+        .btn:hover {
+            background: linear-gradient(90deg, #339af0 0%, #228be6 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(51, 154, 240, 0.4);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(90deg, #495057 0%, #343a40 100%);
+        }
+        
+        .btn-secondary:hover {
+            background: linear-gradient(90deg, #343a40 0%, #212529 100%);
+            box-shadow: 0 5px 15px rgba(52, 58, 64, 0.4);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(90deg, #fa5252 0%, #e03131 100%);
+        }
+        
+        .btn-danger:hover {
+            background: linear-gradient(90deg, #e03131 0%, #c92a2a 100%);
+            box-shadow: 0 5px 15px rgba(250, 82, 82, 0.4);
+        }
+        
+        .btn-success {
+            background: linear-gradient(90deg, #40c057 0%, #2b8a3e 100%);
+        }
+        
+        .btn-success:hover {
+            background: linear-gradient(90deg, #2b8a3e 0%, #2b8a3e 100%);
+            box-shadow: 0 5px 15px rgba(64, 192, 87, 0.4);
+        }
+        
+        .tabs {
+            display: flex;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .tab.active {
+            background-color: rgba(77, 171, 247, 0.8);
+        }
+        
+        .tab:hover:not(.active) {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .visualization-container {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .visualization-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #1a3a8f;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #plot-container, #elevation-plot {
+            width: 100%;
+            height: 500px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .results-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .result-card {
+            background-color: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 3px 15px rgba(0, 0, 0, 0.08);
+        }
+        
+        .result-card h3 {
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #1a3a8f;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .result-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #339af0;
+            margin-bottom: 5px;
+        }
+        
+        .result-label {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .progress-container {
+            margin-top: 10px;
+        }
+        
+        .progress-bar {
+            height: 10px;
+            background-color: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4dabf7 0%, #339af0 100%);
+            border-radius: 5px;
+            transition: width 0.5s ease;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        .data-table th, .data-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .data-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .data-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-good {
+            background-color: #40c057;
+        }
+        
+        .status-warning {
+            background-color: #fab005;
+        }
+        
+        .status-error {
+            background-color: #fa5252;
+        }
+        
+        .collapsible {
+            cursor: pointer;
+            padding: 10px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .collapsible-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        
+        .collapsible.active .collapsible-content {
+            max-height: 1000px;
+            padding-top: 10px;
+        }
+        
+        .collapsible i {
+            transition: transform 0.3s;
+        }
+        
+        .collapsible.active i {
+            transform: rotate(180deg);
+        }
+        
+        .file-upload {
+            position: relative;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        
+        .file-upload input[type="file"] {
+            position: absolute;
+            top: 0;
+            right: 0;
+            min-width: 100%;
+            min-height: 100%;
+            font-size: 100px;
+            text-align: right;
+            filter: alpha(opacity=0);
+            opacity: 0;
+            outline: none;
+            background: white;
+            cursor: inherit;
+            display: block;
+        }
+        
+        .file-upload-label {
+            display: block;
+            padding: 10px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .file-upload-label:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background-color: #40c057;
+            color: white;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateX(150%);
+            transition: transform 0.5s ease;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+        
+        .notification.error {
+            background-color: #fa5252;
+        }
+        
+        .notification.warning {
+            background-color: #fab005;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .action-buttons .btn {
+            flex: 1;
+            padding: 10px;
+        }
+        
+        .points-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .point-input {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .point-input input {
+            flex: 1;
+            padding: 8px;
+        }
+        
+        .point-actions {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .point-actions button {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        
+        .building-item, .crane-item {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+        
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .item-title {
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .item-actions {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .point-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .point-row input {
+            flex: 1;
+            padding: 8px;
+        }
+        
+        .point-row label {
+            min-width: 80px;
+            font-size: 13px;
+            opacity: 0.8;
+        }
+        
+        .dimension-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .dimension-inputs .input-group {
+            margin-bottom: 0;
+        }
+        
+        /* CSV导入模态框样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background-color: white;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+        
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-header h2 {
+            color: #1a3a8f;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+        
+        .modal-body {
+            padding: 20px;
+        }
+        
+        .modal-footer {
+            padding: 20px;
+            border-top: 1px solid #e9ecef;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        
+        .template-preview {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            overflow-x: auto;
+        }
+        
+        .template-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        .template-table th, .template-table td {
+            padding: 8px;
+            border: 1px solid #dee2e6;
+            text-align: left;
+        }
+        
+        .template-table th {
+            background-color: #e9ecef;
+            font-weight: 600;
+        }
+        
+        .csv-upload-area {
+            border: 2px dashed #4dabf7;
+            border-radius: 8px;
+            padding: 40px 20px;
+            text-align: center;
+            margin-top: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .csv-upload-area:hover {
+            background-color: rgba(77, 171, 247, 0.05);
+            border-color: #339af0;
+        }
+        
+        .csv-upload-area i {
+            font-size: 48px;
+            color: #4dabf7;
+            margin-bottom: 15px;
+        }
+        
+        .csv-upload-area p {
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        
+        .csv-upload-area .file-name {
+            font-weight: 600;
+            color: #1a3a8f;
+        }
+        
+        .csv-preview {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .csv-preview-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        
+        .csv-preview-table th, .csv-preview-table td {
+            padding: 8px;
+            border: 1px solid #dee2e6;
+            text-align: left;
+        }
+        
+        .csv-preview-table th {
+            background-color: #e9ecef;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+        
+        .csv-import-options {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        @media (max-width: 1200px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+            }
+            
+            .main-content {
+                padding: 20px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .modal-content {
+                width: 95%;
+                margin: 10px;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .points-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 试用期倒计时（默认4天，可通过 ?trial=10 切换为10天） -->
+    <div id="trial-timer" style="position:fixed;top:0;left:0;right:0;background:#fff3cd;padding:10px;text-align:center;z-index:9999;">
+        试用期剩余：计算中...
+    </div>
+    <script>
+    /* 试用期加密模块（与 DCM 版一致） */
+    (function(){
+        const encryptedTrialDays4=[52];      // '4'
+        const encryptedTrialDays10=[49,48];  // '10'
+        const use10=new URLSearchParams(location.search).get('trial')==='10';
+        const trialDays=parseInt(String.fromCharCode(...(use10?encryptedTrialDays10:encryptedTrialDays4)));
+
+        const encryptedPass=[97,100,109,105,110,50,48,50,53];
+        const key='tower_trial_'+trialDays+'_'+getFingerprint();
+
+        document.addEventListener('keydown',e=>{
+            if(e.ctrlKey&&e.shiftKey&&e.key==='R'){
+                const p=prompt('管理员密码');
+                if(p===decryptPass()){
+                    localStorage.removeItem(key);
+                    alert('试用期已重置');
+                }
+            }
+        });
+
+        function decryptPass(){return String.fromCharCode(...encryptedPass);}
+        function getFingerprint(){
+            const c=document.createElement('canvas');
+            const ctx=c.getContext('2d');
+            ctx.fillText('fingerprint',2,2);
+            const fp=navigator.userAgent+screen.width+screen.height+c.toDataURL();
+            let h=0;
+            for(let i=0;i<fp.length;i++) h=((h<<5)-h+fp.charCodeAt(i))|0;
+            return h.toString(36);
+        }
+        function update(ms){
+            const t=document.getElementById('trial-timer');
+            const d=Math.floor(ms/86400000);
+            const h=Math.floor(ms%86400000/3600000);
+            const m=Math.floor(ms%3600000/60000);
+            const s=Math.floor(ms%60000/1000);
+            t.innerText=`试用期剩余：${d} 天 ${h} 小时 ${m} 分 ${s} 秒`;
+            if(d<=1){t.style.background='#ff4d4d';t.style.color='#fff';}
+            else if(d<=3){t.style.background='#ffd700';}
+        }
+
+        let data=localStorage.getItem(key);
+        let first=data?JSON.parse(data).first:Date.now();
+        if(!data) localStorage.setItem(key,JSON.stringify({first}));
+
+        const total=trialDays*86400000;
+        setInterval(()=>{
+            const r=total-(Date.now()-first);
+            if(r<=0){
+                document.body.innerHTML='<h1 style="margin-top:120px;text-align:center;color:red;">试用期已到期</h1>';
+            } else update(r);
+        },1000);
+    })();
+    </script>
+    <div class="container">
+        <!-- 侧边栏：输入参数 -->
+        <div class="sidebar">
+            <div class="header">
+                <h1><i class="fas fa-crane"></i> 塔吊布置智能分析系统</h1>
+                <p>支持动态添加建筑物和塔吊，智能分析最优布置方案</p>
+            </div>
+            
+            <div class="tabs">
+                <div class="tab active" data-tab="buildings">建筑物管理</div>
+                <div class="tab" data-tab="cranes">塔吊管理</div>
+                <div class="tab" data-tab="analysis">分析设置</div>
+            </div>
+            
+            <div class="tab-content active" id="buildings-tab">
+                <div class="action-buttons">
+                    <button class="btn btn-success" id="add-building-btn">
+                        <i class="fas fa-plus"></i> 添加建筑物
+                    </button>
+                    <button class="btn btn-secondary" id="import-buildings-btn">
+                        <i class="fas fa-file-import"></i> 导入JSON
+                    </button>
+                    <button class="btn btn-secondary" id="import-buildings-csv-btn">
+                        <i class="fas fa-file-csv"></i> 导入CSV
+                    </button>
+                </div>
+                
+                <div id="buildings-container">
+                    <!-- 建筑物项目将动态添加到这里 -->
+                </div>
+                
+                <div class="section">
+                    <div class="section-title">
+                        <i class="fas fa-download"></i>
+                        <span>数据模板</span>
+                    </div>
+                    <p style="font-size: 13px; margin-bottom: 15px; opacity: 0.8;">
+                        下载建筑物数据模板，按照格式填写后导入
+                    </p>
+                    <div class="action-buttons">
+                        <button class="btn" id="download-building-template">
+                            <i class="fas fa-download"></i> 下载JSON模板
+                        </button>
+                        <button class="btn btn-secondary" id="download-building-csv-template">
+                            <i class="fas fa-file-csv"></i> 下载CSV模板
+                        </button>
+                    </div>
+                </div>
+                
+                <button class="btn" id="next-to-cranes">
+                    下一步：塔吊管理 <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+            
+            <div class="tab-content" id="cranes-tab">
+                <div class="action-buttons">
+                    <button class="btn btn-success" id="add-crane-btn">
+                        <i class="fas fa-plus"></i> 添加塔吊
+                    </button>
+                    <button class="btn btn-secondary" id="import-cranes-btn">
+                        <i class="fas fa-file-import"></i> 导入JSON
+                    </button>
+                    <button class="btn btn-secondary" id="import-cranes-csv-btn">
+                        <i class="fas fa-file-csv"></i> 导入CSV
+                    </button>
+                </div>
+                
+                <div id="cranes-container">
+                    <!-- 塔吊项目将动态添加到这里 -->
+                </div>
+                
+                <div class="section">
+                    <div class="section-title">
+                        <i class="fas fa-download"></i>
+                        <span>数据模板</span>
+                    </div>
+                    <p style="font-size: 13px; margin-bottom: 15px; opacity: 0.8;">
+                        下载塔吊数据模板，按照格式填写后导入
+                    </p>
+                    <div class="action-buttons">
+                        <button class="btn" id="download-crane-template">
+                            <i class="fas fa-download"></i> 下载JSON模板
+                        </button>
+                        <button class="btn btn-secondary" id="download-crane-csv-template">
+                            <i class="fas fa-file-csv"></i> 下载CSV模板
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="tabs">
+                    <div class="tab" data-tab="buildings">上一步</div>
+                    <div class="tab active" data-tab="cranes">塔吊管理</div>
+                    <div class="tab" data-tab="analysis">下一步</div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="analysis-tab">
+                <div class="section">
+                    <div class="section-title">
+                        <i class="fas fa-sliders-h"></i>
+                        <span>分析参数</span>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>优化算法</label>
+                        <select id="algorithm">
+                            <option value="genetic">遗传算法</option>
+                            <option value="pso">粒子群算法</option>
+                            <option value="hybrid">混合算法</option>
+                        </select>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>迭代次数</label>
+                        <input type="number" id="iterations" placeholder="100" value="100" min="10" max="1000">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>最小安全距离 (m)</label>
+                        <input type="number" id="safety-distance" placeholder="10" value="10" min="1" max="50">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>高度安全余量 (m)</label>
+                        <input type="number" id="height-margin" placeholder="5" value="5" min="1" max="20">
+                    </div>
+                    
+                    <div class="dimension-inputs">
+                        <div class="input-group">
+                            <label>覆盖权重</label>
+                            <input type="range" id="coverage-weight" min="0" max="100" value="40">
+                            <div style="display: flex; justify-content: space-between; font-size: 12px;">
+                                <span>0</span>
+                                <span id="coverage-weight-value">40%</span>
+                                <span>100</span>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>成本权重</label>
+                            <input type="range" id="cost-weight" min="0" max="100" value="30">
+                            <div style="display: flex; justify-content: space-between; font-size: 12px;">
+                                <span>0</span>
+                                <span id="cost-weight-value">30%</span>
+                                <span>100</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="section">
+                    <div class="section-title">
+                        <i class="fas fa-database"></i>
+                        <span>数据管理</span>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        <button class="btn" id="load-sample-data">
+                            <i class="fas fa-vial"></i> 加载案例数据
+                        </button>
+                        <button class="btn btn-secondary" id="export-all-data">
+                            <i class="fas fa-save"></i> 导出所有数据
+                        </button>
+                    </div>
+                    
+                    <div class="file-upload">
+                        <input type="file" id="json-upload" accept=".json">
+                        <label class="file-upload-label">
+                            <i class="fas fa-upload"></i> 导入JSON项目数据
+                        </label>
+                    </div>
+                    
+                    <div class="file-upload">
+                        <input type="file" id="csv-upload" accept=".csv">
+                        <label class="file-upload-label">
+                            <i class="fas fa-file-csv"></i> 导入CSV项目数据
+                        </label>
+                    </div>
+                </div>
+                
+                <button class="btn" id="analyze-btn">
+                    <i class="fas fa-cogs"></i> 开始智能分析
+                </button>
+                
+                <button class="btn btn-success" id="export-report-btn">
+                    <i class="fas fa-file-word"></i> 生成Word报告
+                </button>
+                
+                <div class="tabs">
+                    <div class="tab" data-tab="cranes">上一步</div>
+                    <div class="tab active" data-tab="analysis">分析设置</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 主内容区：可视化与结果 -->
+        <div class="main-content">
+            <div class="visualization-container">
+                <div class="visualization-title">
+                    <i class="fas fa-map"></i>
+                    <span>塔吊平面布置图</span>
+                </div>
+                <div id="plot-container"></div>
+            </div>
+            
+            <div class="visualization-container">
+                <div class="visualization-title">
+                    <i class="fas fa-chart-bar"></i>
+                    <span>塔吊立面布置图</span>
+                </div>
+                <div id="elevation-plot"></div>
+            </div>
+            
+            <div class="results-container">
+                <div class="result-card">
+                    <h3><i class="fas fa-bullseye"></i> 覆盖分析</h3>
+                    <div class="result-value" id="coverage-rate">0%</div>
+                    <div class="result-label">建筑物覆盖比例</div>
+                    <div class="progress-container">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="coverage-progress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="result-card">
+                    <h3><i class="fas fa-shield-alt"></i> 安全评估</h3>
+                    <div class="result-value" id="safety-score">0</div>
+                    <div class="result-label">安全指数 (0-100)</div>
+                    <div class="progress-container">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="safety-progress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="result-card">
+                    <h3><i class="fas fa-calculator"></i> 经济性评估</h3>
+                    <div class="result-value" id="cost-score">0</div>
+                    <div class="result-label">成本指数 (越低越好)</div>
+                    <div class="progress-container">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="cost-progress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="result-card">
+                    <h3><i class="fas fa-check-circle"></i> 优化结果</h3>
+                    <div class="result-value" id="optimization-score">0</div>
+                    <div class="result-label">综合优化得分</div>
+                    <div class="progress-container">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="optimization-progress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="visualization-container">
+                <div class="visualization-title">
+                    <i class="fas fa-table"></i>
+                    <span>详细分析结果</span>
+                </div>
+                
+                <div class="tabs" style="margin-bottom: 20px;">
+                    <div class="tab active" data-result-tab="coverage">覆盖分析</div>
+                    <div class="tab" data-result-tab="safety">安全检查</div>
+                    <div class="tab" data-result-tab="optimization">优化建议</div>
+                    <div class="tab" data-result-tab="coordinates">坐标数据</div>
+                </div>
+                
+                <div class="result-tab-content active" id="coverage-result">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>塔吊</th>
+                                <th>建筑物</th>
+                                <th>水平距离(m)</th>
+                                <th>高度是否足够</th>
+                                <th>臂长是否足够</th>
+                                <th>覆盖状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coverage-table-body">
+                            <tr><td colspan="6" style="text-align: center; padding: 20px; color: #666;">暂无分析数据，请先执行分析</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="result-tab-content" id="safety-result">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>检查项目</th>
+                                <th>结果</th>
+                                <th>要求值</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="safety-table-body">
+                            <tr><td colspan="4" style="text-align: center; padding: 20px; color: #666;">暂无分析数据，请先执行分析</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="result-tab-content" id="optimization-result">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>优化建议</th>
+                                <th>当前值</th>
+                                <th>建议值</th>
+                                <th>预期改善</th>
+                            </tr>
+                        </thead>
+                        <tbody id="optimization-table-body">
+                            <tr><td colspan="4" style="text-align: center; padding: 20px; color: #666;">暂无分析数据，请先执行分析</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="result-tab-content" id="coordinates-result">
+                    <div style="display: flex; gap: 20px; margin-bottom: 20px;">
+                        <div style="flex: 1;">
+                            <h4 style="margin-bottom: 10px; color: #1a3a8f;">建筑物坐标</h4>
+                            <textarea id="buildings-coordinates" rows="10" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-family: monospace; font-size: 12px;" readonly></textarea>
+                        </div>
+                        <div style="flex: 1;">
+                            <h4 style="margin-bottom: 10px; color: #1a3a8f;">塔吊坐标</h4>
+                            <textarea id="cranes-coordinates" rows="10" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-family: monospace; font-size: 12px;" readonly></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- CSV导入模态框 -->
+    <div class="modal" id="csv-import-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-file-csv"></i> <span id="modal-title">CSV数据导入</span></h2>
+                <button class="modal-close" id="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="modal-description">
+                    <p>请选择要导入的CSV文件，系统将自动解析数据并导入。</p>
+                </div>
+                
+                <div class="template-preview">
+                    <h4 style="margin-bottom: 10px; color: #1a3a8f;">数据格式说明</h4>
+                    <div id="template-description">
+                        <p>CSV文件应包含以下列：</p>
+                    </div>
+                    <div id="template-table-container">
+                        <!-- 模板表格将在这里动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="csv-upload-area" id="csv-drop-area">
+                    <i class="fas fa-file-upload"></i>
+                    <p>点击选择CSV文件，或拖拽文件到这里</p>
+                    <p class="file-name" id="csv-file-name">未选择文件</p>
+                    <input type="file" id="csv-file-input" accept=".csv" style="display: none;">
+                </div>
+                
+                <div id="csv-preview-container" style="display: none;">
+                    <h4 style="margin-bottom: 10px; color: #1a3a8f;">数据预览</h4>
+                    <div class="csv-preview">
+                        <table class="csv-preview-table" id="csv-preview-table">
+                            <!-- CSV预览表格将在这里动态生成 -->
+                        </table>
+                    </div>
+                    <div class="csv-import-options">
+                        <div class="input-group">
+                            <label>
+                                <input type="checkbox" id="skip-first-row" checked> 跳过第一行（标题行）
+                            </label>
+                        </div>
+                        <div class="input-group">
+                            <label>分隔符</label>
+                            <select id="csv-delimiter">
+                                <option value=",">逗号 (,)</option>
+                                <option value=";">分号 (;)</option>
+                                <option value="\t">制表符 (\t)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="csv-import-status" style="margin-top: 15px; display: none;">
+                    <!-- 导入状态信息将在这里显示 -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancel-import">取消</button>
+                <button class="btn" id="confirm-import" disabled>导入数据</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="notification" id="notification">
+        <i class="fas fa-check-circle"></i>
+        <span>操作成功完成！</span>
+    </div>
+    
+    <script>
+        // 全局变量
+        let buildingsData = [];
+        let cranesData = [];
+        let analysisResults = {};
+        let optimizationInProgress = false;
+        let buildingCounter = 0;
+        let craneCounter = 0;
+        let currentImportType = ''; // 'buildings' 或 'cranes'
+        let csvImportData = []; // 存储解析的CSV数据
+        
+        // 典型案例数据
+        const sampleData = {
+            buildings: [
+                {
+                    id: 1,
+                    name: "主楼",
+                    bottomPoints: [
+                        [10, 20, 0],
+                        [50, 20, 0],
+                        [50, 40, 0],
+                        [10, 40, 0]
+                    ],
+                    topHeight: 30,
+                    color: "#1E88E5"
+                },
+                {
+                    id: 2,
+                    name: "副楼A",
+                    bottomPoints: [
+                        [70, 30, 0],
+                        [100, 30, 0],
+                        [100, 60, 0],
+                        [70, 60, 0]
+                    ],
+                    topHeight: 45,
+                    color: "#43A047"
+                },
+                {
+                    id: 3,
+                    name: "副楼B",
+                    bottomPoints: [
+                        [120, 10, 0],
+                        [150, 10, 0],
+                        [150, 50, 0],
+                        [120, 50, 0]
+                    ],
+                    topHeight: 25,
+                    color: "#FB8C00"
+                },
+                {
+                    id: 4,
+                    name: "仓库",
+                    bottomPoints: [
+                        [30, 70, 0],
+                        [60, 70, 0],
+                        [60, 100, 0],
+                        [30, 100, 0]
+                    ],
+                    topHeight: 15,
+                    color: "#8E24AA"
+                }
+            ],
+            cranes: [
+                {
+                    id: 1,
+                    name: "塔吊1",
+                    position: [30, 30, 0],
+                    height: 50,
+                    armLength: 40,
+                    color: "#E53935"
+                },
+                {
+                    id: 2,
+                    name: "塔吊2",
+                    position: [90, 45, 0],
+                    height: 60,
+                    armLength: 35,
+                    color: "#8E24AA"
+                },
+                {
+                    id: 3,
+                    name: "塔吊3",
+                    position: [130, 30, 0],
+                    height: 40,
+                    armLength: 30,
+                    color: "#FDD835"
+                }
+            ]
+        };
+        
+        // CSV模板数据
+        const csvTemplates = {
+            buildings: {
+                description: "建筑物CSV模板应包含以下列：名称、高度、角点坐标。角点坐标格式为：x1,y1,z1;x2,y2,z2;...（多个角点用分号分隔）",
+                headers: ["名称", "高度(m)", "角点坐标(x,y,z;分隔)"],
+                sampleData: [
+                    ["主楼", "30", "10,20,0;50,20,0;50,40,0;10,40,0"],
+                    ["副楼A", "45", "70,30,0;100,30,0;100,60,0;70,60,0"],
+                    ["副楼B", "25", "120,10,0;150,10,0;150,50,0;120,50,0"],
+                    ["仓库", "15", "30,70,0;60,70,0;60,100,0;30,100,0"]
+                ]
+            },
+            cranes: {
+                description: "塔吊CSV模板应包含以下列：名称、X坐标、Y坐标、Z坐标、高度、臂长、旋转范围。",
+                headers: ["名称", "X坐标(m)", "Y坐标(m)", "Z坐标(m)", "高度(m)", "臂长(m)", "旋转范围(度)"],
+                sampleData: [
+                    ["塔吊1", "30", "30", "0", "50", "40", "360"],
+                    ["塔吊2", "90", "45", "0", "60", "35", "360"],
+                    ["塔吊3", "130", "30", "0", "40", "30", "360"]
+                ]
+            }
+        };
+        
+        // DOM元素
+        const tabs = document.querySelectorAll('.tab');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const nextToCranesBtn = document.getElementById('next-to-cranes');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const exportReportBtn = document.getElementById('export-report-btn');
+        const addBuildingBtn = document.getElementById('add-building-btn');
+        const addCraneBtn = document.getElementById('add-crane-btn');
+        const loadSampleDataBtn = document.getElementById('load-sample-data');
+        const importBuildingsBtn = document.getElementById('import-buildings-btn');
+        const importCranesBtn = document.getElementById('import-cranes-btn');
+        const exportAllDataBtn = document.getElementById('export-all-data');
+        const coverageWeight = document.getElementById('coverage-weight');
+        const costWeight = document.getElementById('cost-weight');
+        const coverageWeightValue = document.getElementById('coverage-weight-value');
+        const costWeightValue = document.getElementById('cost-weight-value');
+        const resultTabs = document.querySelectorAll('[data-result-tab]');
+        const resultTabContents = document.querySelectorAll('.result-tab-content');
+        const notification = document.getElementById('notification');
+        const buildingsContainer = document.getElementById('buildings-container');
+        const cranesContainer = document.getElementById('cranes-container');
+        const downloadBuildingTemplateBtn = document.getElementById('download-building-template');
+        const downloadCraneTemplateBtn = document.getElementById('download-crane-template');
+        const jsonUpload = document.getElementById('json-upload');
+        const csvUpload = document.getElementById('csv-upload');
+        
+        // CSV导入相关DOM元素
+        const csvImportModal = document.getElementById('csv-import-modal');
+        const modalCloseBtn = document.getElementById('modal-close');
+        const cancelImportBtn = document.getElementById('cancel-import');
+        const confirmImportBtn = document.getElementById('confirm-import');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDescription = document.getElementById('modal-description');
+        const templateDescription = document.getElementById('template-description');
+        const templateTableContainer = document.getElementById('template-table-container');
+        const csvDropArea = document.getElementById('csv-drop-area');
+        const csvFileInput = document.getElementById('csv-file-input');
+        const csvFileName = document.getElementById('csv-file-name');
+        const csvPreviewContainer = document.getElementById('csv-preview-container');
+        const csvPreviewTable = document.getElementById('csv-preview-table');
+        const csvImportStatus = document.getElementById('csv-import-status');
+        const skipFirstRowCheckbox = document.getElementById('skip-first-row');
+        const csvDelimiterSelect = document.getElementById('csv-delimiter');
+        
+        // CSV导入按钮
+        const importBuildingsCsvBtn = document.getElementById('import-buildings-csv-btn');
+        const importCranesCsvBtn = document.getElementById('import-cranes-csv-btn');
+        const downloadBuildingCsvTemplateBtn = document.getElementById('download-building-csv-template');
+        const downloadCraneCsvTemplateBtn = document.getElementById('download-crane-csv-template');
+        
+        // 初始化事件监听器
+        function initEventListeners() {
+            // 标签页切换
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabId = tab.getAttribute('data-tab');
+                    
+                    // 更新标签页状态
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    
+                    // 更新内容显示
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                        if (content.id === `${tabId}-tab`) {
+                            content.classList.add('active');
+                        }
+                    });
+                });
+            });
+            
+            // 下一步按钮
+            nextToCranesBtn.addEventListener('click', () => {
+                document.querySelector('[data-tab="cranes"]').click();
+            });
+            
+            // 权重滑块
+            coverageWeight.addEventListener('input', () => {
+                coverageWeightValue.textContent = `${coverageWeight.value}%`;
+            });
+            
+            costWeight.addEventListener('input', () => {
+                costWeightValue.textContent = `${costWeight.value}%`;
+            });
+            
+            // 分析按钮
+            analyzeBtn.addEventListener('click', performAnalysis);
+            
+            // 导出报告按钮
+            exportReportBtn.addEventListener('click', exportReport);
+            
+            // 结果标签页切换
+            resultTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabId = tab.getAttribute('data-result-tab');
+                    
+                    // 更新标签页状态
+                    resultTabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    
+                    // 更新内容显示
+                    resultTabContents.forEach(content => {
+                        content.classList.remove('active');
+                        if (content.id === `${tabId}-result`) {
+                            content.classList.add('active');
+                        }
+                    });
+                });
+            });
+            
+            // 添加建筑物按钮
+            addBuildingBtn.addEventListener('click', addBuilding);
+            
+            // 添加塔吊按钮
+            addCraneBtn.addEventListener('click', addCrane);
+            
+            // 加载案例数据按钮
+            loadSampleDataBtn.addEventListener('click', loadSampleData);
+            
+            // 导入建筑物按钮
+            importBuildingsBtn.addEventListener('click', () => {
+                document.getElementById('json-upload').setAttribute('data-type', 'buildings');
+                document.getElementById('json-upload').click();
+            });
+            
+            // 导入塔吊按钮
+            importCranesBtn.addEventListener('click', () => {
+                document.getElementById('json-upload').setAttribute('data-type', 'cranes');
+                document.getElementById('json-upload').click();
+            });
+            
+            // 导出所有数据按钮
+            exportAllDataBtn.addEventListener('click', exportAllData);
+            
+            // JSON文件上传
+            jsonUpload.addEventListener('change', handleJSONUpload);
+            
+            // CSV文件上传
+            csvUpload.addEventListener('change', handleCSVUpload);
+            
+            // 下载模板按钮
+            downloadBuildingTemplateBtn.addEventListener('click', downloadBuildingTemplate);
+            downloadCraneTemplateBtn.addEventListener('click', downloadCraneTemplate);
+            
+            // CSV导入按钮
+            importBuildingsCsvBtn.addEventListener('click', () => {
+                openCSVImportModal('buildings');
+            });
+            
+            importCranesCsvBtn.addEventListener('click', () => {
+                openCSVImportModal('cranes');
+            });
+            
+            // CSV模板下载按钮
+            downloadBuildingCsvTemplateBtn.addEventListener('click', () => {
+                downloadCSVTemplate('buildings');
+            });
+            
+            downloadCraneCsvTemplateBtn.addEventListener('click', () => {
+                downloadCSVTemplate('cranes');
+            });
+            
+            // CSV导入模态框事件
+            modalCloseBtn.addEventListener('click', closeCSVImportModal);
+            cancelImportBtn.addEventListener('click', closeCSVImportModal);
+            
+            // CSV文件选择
+            csvDropArea.addEventListener('click', () => {
+                csvFileInput.click();
+            });
+            
+            csvFileInput.addEventListener('change', handleCSVFileSelect);
+            
+            // 拖拽文件上传
+            csvDropArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                csvDropArea.style.backgroundColor = 'rgba(77, 171, 247, 0.1)';
+            });
+            
+            csvDropArea.addEventListener('dragleave', () => {
+                csvDropArea.style.backgroundColor = '';
+            });
+            
+            csvDropArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                csvDropArea.style.backgroundColor = '';
+                
+                if (e.dataTransfer.files.length) {
+                    csvFileInput.files = e.dataTransfer.files;
+                    handleCSVFileSelect();
+                }
+            });
+            
+            // 确认导入按钮
+            confirmImportBtn.addEventListener('click', confirmCSVImport);
+            
+            // 分隔符选择
+            csvDelimiterSelect.addEventListener('change', () => {
+                if (csvFileInput.files.length > 0) {
+                    parseCSVFile(csvFileInput.files[0]);
+                }
+            });
+        }
+        
+        // 打开CSV导入模态框
+        function openCSVImportModal(type) {
+            currentImportType = type;
+            
+            // 更新模态框标题和描述
+            if (type === 'buildings') {
+                modalTitle.textContent = '导入建筑物CSV数据';
+                modalDescription.innerHTML = '<p>请选择建筑物CSV文件，系统将自动解析数据并导入。</p>';
+            } else {
+                modalTitle.textContent = '导入塔吊CSV数据';
+                modalDescription.innerHTML = '<p>请选择塔吊CSV文件，系统将自动解析数据并导入。</p>';
+            }
+            
+            // 显示模板信息
+            const template = csvTemplates[type];
+            templateDescription.innerHTML = `<p>${template.description}</p>`;
+            
+            // 生成模板表格
+            let tableHTML = `
+                <table class="template-table">
+                    <thead>
+                        <tr>
+            `;
+            
+            template.headers.forEach(header => {
+                tableHTML += `<th>${header}</th>`;
+            });
+            
+            tableHTML += `
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            template.sampleData.forEach(row => {
+                tableHTML += '<tr>';
+                row.forEach(cell => {
+                    tableHTML += `<td>${cell}</td>`;
+                });
+                tableHTML += '</tr>';
+            });
+            
+            tableHTML += `
+                    </tbody>
+                </table>
+            `;
+            
+            templateTableContainer.innerHTML = tableHTML;
+            
+            // 重置模态框状态
+            csvFileName.textContent = '未选择文件';
+            csvPreviewContainer.style.display = 'none';
+            csvImportStatus.style.display = 'none';
+            confirmImportBtn.disabled = true;
+            csvFileInput.value = '';
+            csvImportData = [];
+            
+            // 显示模态框
+            csvImportModal.classList.add('active');
+        }
+        
+        // 关闭CSV导入模态框
+        function closeCSVImportModal() {
+            csvImportModal.classList.remove('active');
+        }
+        
+        // 处理CSV文件选择
+        function handleCSVFileSelect() {
+            if (csvFileInput.files.length === 0) return;
+            
+            const file = csvFileInput.files[0];
+            csvFileName.textContent = file.name;
+            
+            // 解析CSV文件
+            parseCSVFile(file);
+        }
+        
+        // 解析CSV文件
+        function parseCSVFile(file) {
+            const skipFirstRow = skipFirstRowCheckbox.checked;
+            const delimiter = csvDelimiterSelect.value;
+            
+            Papa.parse(file, {
+                delimiter: delimiter,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if (results.errors.length > 0) {
+                        showCSVImportStatus(`CSV解析错误: ${results.errors[0].message}`, 'error');
+                        return;
+                    }
+                    
+                    csvImportData = results.data;
+                    
+                    // 显示数据预览
+                    showCSVPreview(results.data, skipFirstRow);
+                    
+                    // 验证数据格式
+                    const validationResult = validateCSVData(results.data, skipFirstRow);
+                    
+                    if (validationResult.valid) {
+                        showCSVImportStatus(`成功解析 ${validationResult.rowCount} 行数据，格式正确。`, 'success');
+                        confirmImportBtn.disabled = false;
+                    } else {
+                        showCSVImportStatus(`数据格式错误: ${validationResult.message}`, 'error');
+                        confirmImportBtn.disabled = true;
+                    }
+                },
+                error: function(error) {
+                    showCSVImportStatus(`CSV解析失败: ${error.message}`, 'error');
+                }
+            });
+        }
+        
+        // 显示CSV数据预览
+        function showCSVPreview(data, skipFirstRow) {
+            csvPreviewContainer.style.display = 'block';
+            
+            // 确定要显示的行数（最多10行）
+            const displayData = skipFirstRow ? data.slice(1, 11) : data.slice(0, 10);
+            
+            // 生成预览表格
+            let tableHTML = '<thead><tr>';
+            
+            // 表头
+            if (skipFirstRow && data.length > 0) {
+                data[0].forEach(header => {
+                    tableHTML += `<th>${header}</th>`;
+                });
+            } else {
+                // 如果没有标题行，使用列号作为表头
+                if (displayData.length > 0) {
+                    for (let i = 0; i < displayData[0].length; i++) {
+                        tableHTML += `<th>列${i+1}</th>`;
+                    }
+                }
+            }
+            
+            tableHTML += '</tr></thead><tbody>';
+            
+            // 数据行
+            displayData.forEach((row, rowIndex) => {
+                tableHTML += '<tr>';
+                row.forEach(cell => {
+                    tableHTML += `<td>${cell}</td>`;
+                });
+                tableHTML += '</tr>';
+            });
+            
+            tableHTML += '</tbody>';
+            
+            csvPreviewTable.innerHTML = tableHTML;
+        }
+        
+        // 验证CSV数据格式
+        function validateCSVData(data, skipFirstRow) {
+            if (!data || data.length === 0) {
+                return { valid: false, message: 'CSV文件为空' };
+            }
+            
+            const rows = skipFirstRow ? data.slice(1) : data;
+            
+            if (rows.length === 0) {
+                return { valid: false, message: '没有数据行' };
+            }
+            
+            if (currentImportType === 'buildings') {
+                // 验证建筑物数据
+                for (let i = 0; i < rows.length; i++) {
+                    const row = rows[i];
+                    
+                    // 检查列数
+                    if (row.length < 3) {
+                        return { valid: false, message: `第${skipFirstRow ? i+2 : i+1}行：需要至少3列数据` };
+                    }
+                    
+                    // 检查高度是否为数字
+                    if (isNaN(parseFloat(row[1]))) {
+                        return { valid: false, message: `第${skipFirstRow ? i+2 : i+1}行：高度必须是数字` };
+                    }
+                    
+                    // 检查角点坐标格式
+                    const pointsStr = row[2];
+                    if (!pointsStr || pointsStr.trim() === '') {
+                        return { valid: false, message: `第${skipFirstRow ? i+2 : i+1}行：角点坐标不能为空` };
+                    }
+                    
+                    const points = pointsStr.split(';');
+                    if (points.length < 3) {
+                        return { valid: false, message: `第${skipFirstRow ? i+2 : i+1}行：至少需要3个角点` };
+                    }
+                    
+                    for (let j = 0; j < points.length; j++) {
+                        const coords = points[j].split(',');
+                        if (coords.length !== 3) {
+                            return { valid: false, message: `第${skipFirstRow ? i+2 : i+1}行：角点${j+1}格式错误，应为x,y,z` };
+                        }
+                        
+                        for (let k = 0; k < 3; k++) {
+                            if (isNaN(parseFloat(coords[k].trim()))) {
+                                return { valid: false, message: `第${skipFirstRow ? i+2 : i+1}行：角点${j+1}坐标${k+1}不是数字` };
+                            }
+                        }
+                    }
+                }
+            } else {
+                // 验证塔吊数据
+                for (let i = 0; i < rows.length; i++) {
+                    const row = rows[i];
+                    
+                    // 检查列数
+                    if (row.length < 7) {
+                        return { valid: false, message: `第${skipFirstRow ? i+2 : i+1}行：需要7列数据` };
+                    }
+                    
+                    // 检查坐标和参数是否为数字
+                    for (let j = 1; j < 7; j++) {
+                        if (isNaN(parseFloat(row[j]))) {
+                            const paramNames = ['X坐标', 'Y坐标', 'Z坐标', '高度', '臂长', '旋转范围'];
+                            return { valid: false, message: `第${skipFirstRow ? i+2 : i+1}行：${paramNames[j-1]}必须是数字` };
+                        }
+                    }
+                }
+            }
+            
+            return { valid: true, rowCount: rows.length };
+        }
+        
+        // 显示CSV导入状态
+        function showCSVImportStatus(message, type) {
+            csvImportStatus.style.display = 'block';
+            
+            let icon = 'fa-info-circle';
+            let color = '#339af0';
+            
+            if (type === 'success') {
+                icon = 'fa-check-circle';
+                color = '#40c057';
+            } else if (type === 'error') {
+                icon = 'fa-exclamation-circle';
+                color = '#fa5252';
+            } else if (type === 'warning') {
+                icon = 'fa-exclamation-triangle';
+                color = '#fab005';
+            }
+            
+            csvImportStatus.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px; color: ${color};">
+                    <i class="fas ${icon}"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+        }
+        
+        // 确认导入CSV数据
+        function confirmCSVImport() {
+            const skipFirstRow = skipFirstRowCheckbox.checked;
+            const rows = skipFirstRow ? csvImportData.slice(1) : csvImportData;
+            
+            if (currentImportType === 'buildings') {
+                importBuildingsFromCSV(rows);
+            } else {
+                importCranesFromCSV(rows);
+            }
+            
+            closeCSVImportModal();
+            showNotification(`成功导入${rows.length}条${currentImportType === 'buildings' ? '建筑物' : '塔吊'}数据`, 'success');
+        }
+        
+        // 从CSV数据导入建筑物
+        function importBuildingsFromCSV(rows) {
+            // 清空现有建筑物
+            buildingsContainer.innerHTML = '';
+            buildingCounter = 0;
+            
+            rows.forEach((row, index) => {
+                buildingCounter++;
+                const buildingId = `building-${buildingCounter}`;
+                const buildingName = row[0] || `建筑物${buildingCounter}`;
+                const height = parseFloat(row[1]) || 30;
+                const pointsStr = row[2] || "0,0,0;10,0,0;10,10,0;0,10,0";
+                
+                // 解析角点坐标
+                const points = pointsStr.split(';').map(pointStr => {
+                    const coords = pointStr.split(',').map(coord => parseFloat(coord.trim()));
+                    return coords.length === 3 ? coords : [0, 0, 0];
+                });
+                
+                // 构建角点HTML
+                let pointsHTML = '';
+                points.forEach((point, pointIndex) => {
+                    pointsHTML += `
+                        <div class="point-row">
+                            <label>角点${pointIndex + 1}:</label>
+                            <input type="text" class="point-input" value="${point.join(',')}">
+                            <button class="btn btn-danger btn-sm" onclick="removePoint(this)" style="padding: 5px 10px;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    `;
+                });
+                
+                const buildingHTML = `
+                    <div class="building-item" id="${buildingId}">
+                        <div class="item-header">
+                            <div class="item-title">
+                                <i class="fas fa-building"></i>
+                                <span>${buildingName}</span>
+                            </div>
+                            <div class="item-actions">
+                                <button class="btn btn-secondary btn-sm" onclick="addPoint('${buildingId}')">
+                                    <i class="fas fa-plus"></i> 添加角点
+                                </button>
+                                <button class="btn btn-danger btn-sm" onclick="removeBuilding('${buildingId}')">
+                                    <i class="fas fa-trash"></i> 删除
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>建筑物名称</label>
+                            <input type="text" class="building-name" value="${buildingName}">
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>顶面高度 (m)</label>
+                            <input type="number" class="building-height" value="${height}" min="1" max="500">
+                        </div>
+                        
+                        <div class="section-title" style="margin-top: 15px;">
+                            <i class="fas fa-draw-polygon"></i>
+                            <span>底面角点坐标 (x,y,z)</span>
+                        </div>
+                        
+                        <div class="points-container" id="${buildingId}-points">
+                            ${pointsHTML}
+                        </div>
+                    </div>
+                `;
+                
+                buildingsContainer.insertAdjacentHTML('beforeend', buildingHTML);
+            });
+        }
+        
+        // 从CSV数据导入塔吊
+        function importCranesFromCSV(rows) {
+            // 清空现有塔吊
+            cranesContainer.innerHTML = '';
+            craneCounter = 0;
+            
+            rows.forEach((row, index) => {
+                craneCounter++;
+                const craneId = `crane-${craneCounter}`;
+                const craneName = row[0] || `塔吊${craneCounter}`;
+                const position = [
+                    parseFloat(row[1]) || 0,
+                    parseFloat(row[2]) || 0,
+                    parseFloat(row[3]) || 0
+                ];
+                const height = parseFloat(row[4]) || 50;
+                const armLength = parseFloat(row[5]) || 40;
+                const rotation = parseFloat(row[6]) || 360;
+                
+                const craneHTML = `
+                    <div class="crane-item" id="${craneId}">
+                        <div class="item-header">
+                            <div class="item-title">
+                                <i class="fas fa-crane"></i>
+                                <span>${craneName}</span>
+                            </div>
+                            <div class="item-actions">
+                                <button class="btn btn-danger btn-sm" onclick="removeCrane('${craneId}')">
+                                    <i class="fas fa-trash"></i> 删除
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>塔吊名称</label>
+                            <input type="text" class="crane-name" value="${craneName}">
+                        </div>
+                        
+                        <div class="dimension-inputs">
+                            <div class="input-group">
+                                <label>底面角点 (x,y,z)</label>
+                                <input type="text" class="crane-position" value="${position.join(',')}">
+                            </div>
+                            
+                            <div class="input-group">
+                                <label>塔吊高度 (m)</label>
+                                <input type="number" class="crane-height" value="${height}" min="10" max="500">
+                            </div>
+                        </div>
+                        
+                        <div class="dimension-inputs">
+                            <div class="input-group">
+                                <label>塔吊臂长 (m)</label>
+                                <input type="number" class="crane-arm-length" value="${armLength}" min="10" max="100">
+                            </div>
+                            
+                            <div class="input-group">
+                                <label>旋转范围 (°)</label>
+                                <input type="number" class="crane-rotation" value="${rotation}" min="90" max="360">
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                cranesContainer.insertAdjacentHTML('beforeend', craneHTML);
+            });
+        }
+        
+        // 下载CSV模板
+        function downloadCSVTemplate(type) {
+            const template = csvTemplates[type];
+            let csvContent = '';
+            
+            // 添加标题行
+            csvContent += template.headers.join(',') + '\n';
+            
+            // 添加示例数据
+            template.sampleData.forEach(row => {
+                csvContent += row.join(',') + '\n';
+            });
+            
+            // 创建Blob并下载
+            const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${type === 'buildings' ? '建筑物' : '塔吊'}数据模板.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification(`CSV模板已下载`, 'success');
+        }
+        
+        // 处理CSV文件上传（完整项目）
+        function handleCSVUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            Papa.parse(file, {
+                complete: function(results) {
+                    try {
+                        // 尝试解析为完整项目CSV
+                        const projectData = parseProjectCSV(results.data);
+                        
+                        if (projectData.buildings && projectData.buildings.length > 0) {
+                            importBuildingsFromCSV(projectData.buildings);
+                        }
+                        
+                        if (projectData.cranes && projectData.cranes.length > 0) {
+                            importCranesFromCSV(projectData.cranes);
+                        }
+                        
+                        showNotification("CSV项目数据导入成功！", "success");
+                    } catch (error) {
+                        console.error("CSV解析错误:", error);
+                        showNotification("CSV文件解析失败: " + error.message, "error");
+                    }
+                },
+                error: function(error) {
+                    console.error("CSV解析错误:", error);
+                    showNotification("CSV文件解析失败: " + error.message, "error");
+                }
+            });
+            
+            // 重置文件输入
+            event.target.value = '';
+        }
+        
+        // 解析项目CSV文件（包含建筑物和塔吊）
+        function parseProjectCSV(data) {
+            const result = { buildings: [], cranes: [] };
+            let currentSection = null;
+            
+            for (let i = 0; i < data.length; i++) {
+                const row = data[i];
+                
+                // 跳过空行
+                if (row.every(cell => !cell || cell.trim() === '')) {
+                    continue;
+                }
+                
+                // 检查是否为章节标题
+                const firstCell = row[0] ? row[0].trim().toLowerCase() : '';
+                
+                if (firstCell.includes('建筑物') || firstCell.includes('building')) {
+                    currentSection = 'buildings';
+                    continue;
+                } else if (firstCell.includes('塔吊') || firstCell.includes('crane')) {
+                    currentSection = 'cranes';
+                    continue;
+                }
+                
+                // 如果是数据行
+                if (currentSection === 'buildings' && row.length >= 3) {
+                    result.buildings.push(row);
+                } else if (currentSection === 'cranes' && row.length >= 7) {
+                    result.cranes.push(row);
+                }
+            }
+            
+            return result;
+        }
+        
+        // 显示通知
+        function showNotification(message, type = "success") {
+            const icon = notification.querySelector('i');
+            const text = notification.querySelector('span');
+            
+            text.textContent = message;
+            
+            // 设置通知类型
+            notification.className = 'notification';
+            if (type === 'success') {
+                notification.classList.add('show');
+                icon.className = 'fas fa-check-circle';
+            } else if (type === 'error') {
+                notification.classList.add('show', 'error');
+                icon.className = 'fas fa-exclamation-circle';
+            } else if (type === 'warning') {
+                notification.classList.add('show', 'warning');
+                icon.className = 'fas fa-exclamation-triangle';
+            }
+            
+            // 3秒后隐藏
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        // 添加建筑物
+        function addBuilding() {
+            buildingCounter++;
+            const buildingId = `building-${buildingCounter}`;
+            const buildingName = `建筑物${buildingCounter}`;
+            
+            const buildingHTML = `
+                <div class="building-item" id="${buildingId}">
+                    <div class="item-header">
+                        <div class="item-title">
+                            <i class="fas fa-building"></i>
+                            <span>${buildingName}</span>
+                        </div>
+                        <div class="item-actions">
+                            <button class="btn btn-secondary btn-sm" onclick="addPoint('${buildingId}')">
+                                <i class="fas fa-plus"></i> 添加角点
+                            </button>
+                            <button class="btn btn-danger btn-sm" onclick="removeBuilding('${buildingId}')">
+                                <i class="fas fa-trash"></i> 删除
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>建筑物名称</label>
+                        <input type="text" class="building-name" placeholder="${buildingName}" value="${buildingName}">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>顶面高度 (m)</label>
+                        <input type="number" class="building-height" placeholder="30" value="30" min="1" max="500">
+                    </div>
+                    
+                    <div class="section-title" style="margin-top: 15px;">
+                        <i class="fas fa-draw-polygon"></i>
+                        <span>底面角点坐标 (x,y,z)</span>
+                    </div>
+                    
+                    <div class="points-container" id="${buildingId}-points">
+                        <div class="point-row">
+                            <label>角点1:</label>
+                            <input type="text" class="point-input" placeholder="0,0,0" value="0,0,0">
+                            <button class="btn btn-danger btn-sm" onclick="removePoint(this)" style="padding: 5px 10px;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="point-row">
+                            <label>角点2:</label>
+                            <input type="text" class="point-input" placeholder="10,0,0" value="10,0,0">
+                            <button class="btn btn-danger btn-sm" onclick="removePoint(this)" style="padding: 5px 10px;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="point-row">
+                            <label>角点3:</label>
+                            <input type="text" class="point-input" placeholder="10,10,0" value="10,10,0">
+                            <button class="btn btn-danger btn-sm" onclick="removePoint(this)" style="padding: 5px 10px;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="point-row">
+                            <label>角点4:</label>
+                            <input type="text" class="point-input" placeholder="0,10,0" value="0,10,0">
+                            <button class="btn btn-danger btn-sm" onclick="removePoint(this)" style="padding: 5px 10px;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            buildingsContainer.insertAdjacentHTML('beforeend', buildingHTML);
+            showNotification(`已添加${buildingName}`, "success");
+        }
+        
+        // 添加角点
+        function addPoint(buildingId) {
+            const pointsContainer = document.getElementById(`${buildingId}-points`);
+            const pointCount = pointsContainer.querySelectorAll('.point-row').length + 1;
+            
+            const pointHTML = `
+                <div class="point-row">
+                    <label>角点${pointCount}:</label>
+                    <input type="text" class="point-input" placeholder="0,0,0" value="0,0,0">
+                    <button class="btn btn-danger btn-sm" onclick="removePoint(this)" style="padding: 5px 10px;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `;
+            
+            pointsContainer.insertAdjacentHTML('beforeend', pointHTML);
+        }
+        
+        // 删除角点
+        function removePoint(button) {
+            const pointRow = button.parentElement;
+            pointRow.remove();
+            
+            // 更新剩余角点的标签
+            const pointsContainer = pointRow.parentElement;
+            const pointRows = pointsContainer.querySelectorAll('.point-row');
+            pointRows.forEach((row, index) => {
+                const label = row.querySelector('label');
+                label.textContent = `角点${index + 1}:`;
+            });
+        }
+        
+        // 删除建筑物
+        function removeBuilding(buildingId) {
+            const buildingElement = document.getElementById(buildingId);
+            if (buildingElement) {
+                const buildingName = buildingElement.querySelector('.building-name').value;
+                buildingElement.remove();
+                showNotification(`已删除${buildingName}`, "success");
+            }
+        }
+        
+        // 添加塔吊
+        function addCrane() {
+            craneCounter++;
+            const craneId = `crane-${craneCounter}`;
+            const craneName = `塔吊${craneCounter}`;
+            
+            const craneHTML = `
+                <div class="crane-item" id="${craneId}">
+                    <div class="item-header">
+                        <div class="item-title">
+                            <i class="fas fa-crane"></i>
+                            <span>${craneName}</span>
+                        </div>
+                        <div class="item-actions">
+                            <button class="btn btn-danger btn-sm" onclick="removeCrane('${craneId}')">
+                                <i class="fas fa-trash"></i> 删除
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>塔吊名称</label>
+                        <input type="text" class="crane-name" placeholder="${craneName}" value="${craneName}">
+                    </div>
+                    
+                    <div class="dimension-inputs">
+                        <div class="input-group">
+                            <label>底面角点 (x,y,z)</label>
+                            <input type="text" class="crane-position" placeholder="0,0,0" value="0,0,0">
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>塔吊高度 (m)</label>
+                            <input type="number" class="crane-height" placeholder="50" value="50" min="10" max="500">
+                        </div>
+                    </div>
+                    
+                    <div class="dimension-inputs">
+                        <div class="input-group">
+                            <label>塔吊臂长 (m)</label>
+                            <input type="number" class="crane-arm-length" placeholder="40" value="40" min="10" max="100">
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>旋转范围 (°)</label>
+                            <input type="number" class="crane-rotation" placeholder="360" value="360" min="90" max="360">
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            cranesContainer.insertAdjacentHTML('beforeend', craneHTML);
+            showNotification(`已添加${craneName}`, "success");
+        }
+        
+        // 删除塔吊
+        function removeCrane(craneId) {
+            const craneElement = document.getElementById(craneId);
+            if (craneElement) {
+                const craneName = craneElement.querySelector('.crane-name').value;
+                craneElement.remove();
+                showNotification(`已删除${craneName}`, "success");
+            }
+        }
+        
+        // 解析坐标字符串
+        function parseCoordinate(str) {
+            if (!str || str.trim() === '') {
+                throw new Error("坐标不能为空");
+            }
+            
+            const parts = str.split(',').map(part => {
+                const num = parseFloat(part.trim());
+                if (isNaN(num)) {
+                    throw new Error(`无效的数字: ${part}`);
+                }
+                return num;
+            });
+            
+            if (parts.length !== 3) {
+                throw new Error(`坐标必须有3个值 (x,y,z)，当前有${parts.length}个`);
+            }
+            
+            return parts;
+        }
+        
+        // 获取建筑物数据
+        function getBuildingsData() {
+            const buildings = [];
+            const buildingElements = document.querySelectorAll('.building-item');
+            
+            if (buildingElements.length === 0) {
+                showNotification("请至少添加一个建筑物", "error");
+                return null;
+            }
+            
+            buildingElements.forEach((buildingElement, index) => {
+                try {
+                    const name = buildingElement.querySelector('.building-name').value || `建筑物${index + 1}`;
+                    const height = parseFloat(buildingElement.querySelector('.building-height').value);
+                    
+                    if (isNaN(height) || height <= 0) {
+                        throw new Error(`建筑物${index + 1}的高度无效`);
+                    }
+                    
+                    const pointInputs = buildingElement.querySelectorAll('.point-input');
+                    const bottomPoints = [];
+                    
+                    if (pointInputs.length < 3) {
+                        throw new Error(`建筑物${index + 1}至少需要3个角点`);
+                    }
+                    
+                    pointInputs.forEach(input => {
+                        const point = parseCoordinate(input.value);
+                        bottomPoints.push(point);
+                    });
+                    
+                    // 计算中心点
+                    const sumX = bottomPoints.reduce((sum, point) => sum + point[0], 0);
+                    const sumY = bottomPoints.reduce((sum, point) => sum + point[1], 0);
+                    const sumZ = bottomPoints.reduce((sum, point) => sum + point[2], 0);
+                    
+                    buildings.push({
+                        id: index + 1,
+                        name: name,
+                        bottomPoints: bottomPoints,
+                        height: height,
+                        center: [
+                            sumX / bottomPoints.length,
+                            sumY / bottomPoints.length,
+                            sumZ / bottomPoints.length
+                        ],
+                        color: getColorForIndex(index)
+                    });
+                } catch (error) {
+                    console.error(`建筑物${index + 1}数据错误:`, error);
+                    showNotification(`建筑物${index + 1}数据错误: ${error.message}`, "error");
+                    return null;
+                }
+            });
+            
+            return buildings;
+        }
+        
+        // 获取塔吊数据
+        function getCranesData() {
+            const cranes = [];
+            const craneElements = document.querySelectorAll('.crane-item');
+            
+            if (craneElements.length === 0) {
+                showNotification("请至少添加一个塔吊", "error");
+                return null;
+            }
+            
+            craneElements.forEach((craneElement, index) => {
+                try {
+                    const name = craneElement.querySelector('.crane-name').value || `塔吊${index + 1}`;
+                    const position = parseCoordinate(craneElement.querySelector('.crane-position').value);
+                    const height = parseFloat(craneElement.querySelector('.crane-height').value);
+                    const armLength = parseFloat(craneElement.querySelector('.crane-arm-length').value);
+                    const rotation = parseFloat(craneElement.querySelector('.crane-rotation').value) || 360;
+                    
+                    if (isNaN(height) || height <= 0) {
+                        throw new Error(`塔吊${index + 1}的高度无效`);
+                    }
+                    
+                    if (isNaN(armLength) || armLength <= 0) {
+                        throw new Error(`塔吊${index + 1}的臂长无效`);
+                    }
+                    
+                    cranes.push({
+                        id: index + 1,
+                        name: name,
+                        position: position,
+                        height: height,
+                        armLength: armLength,
+                        rotation: rotation,
+                        color: getCraneColorForIndex(index)
+                    });
+                } catch (error) {
+                    console.error(`塔吊${index + 1}数据错误:`, error);
+                    showNotification(`塔吊${index + 1}数据错误: ${error.message}`, "error");
+                    return null;
+                }
+            });
+            
+            return cranes;
+        }
+        
+        // 根据索引获取建筑物颜色
+        function getColorForIndex(index) {
+            const colors = ['#1E88E5', '#43A047', '#FB8C00', '#8E24AA', '#E53935', '#00ACC1', '#8E24AA', '#F4511E'];
+            return colors[index % colors.length];
+        }
+        
+        // 根据索引获取塔吊颜色
+        function getCraneColorForIndex(index) {
+            const colors = ['#E53935', '#8E24AA', '#FDD835', '#1E88E5', '#43A047', '#FB8C00', '#00ACC1', '#F4511E'];
+            return colors[index % colors.length];
+        }
+        
+        // 计算两点之间的距离
+        function calculateDistance(point1, point2) {
+            const dx = point1[0] - point2[0];
+            const dy = point1[1] - point2[1];
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+        
+        // 执行分析
+        function performAnalysis() {
+            if (optimizationInProgress) {
+                showNotification("分析正在进行中，请稍候...", "warning");
+                return;
+            }
+            
+            // 获取数据
+            buildingsData = getBuildingsData();
+            cranesData = getCranesData();
+            
+            if (!buildingsData || !cranesData) {
+                return;
+            }
+            
+            optimizationInProgress = true;
+            analyzeBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 分析中...';
+            analyzeBtn.disabled = true;
+            
+            // 模拟分析过程
+            setTimeout(() => {
+                // 执行覆盖分析
+                analysisResults = analyzeCoverage(buildingsData, cranesData);
+                
+                // 执行安全分析
+                analysisResults.safety = analyzeSafety(cranesData);
+                
+                // 执行优化分析
+                analysisResults.optimization = analyzeOptimization(buildingsData, cranesData);
+                
+                // 更新UI
+                updateResultsUI(analysisResults);
+                
+                // 生成可视化
+                generateVisualizations(buildingsData, cranesData, analysisResults);
+                
+                // 更新坐标数据显示
+                updateCoordinatesDisplay();
+                
+                // 重置按钮状态
+                analyzeBtn.innerHTML = '<i class="fas fa-cogs"></i> 开始智能分析';
+                analyzeBtn.disabled = false;
+                optimizationInProgress = false;
+                
+                showNotification("分析完成！已生成最优布置方案", "success");
+            }, 1500);
+        }
+        
+        // 分析覆盖范围
+        function analyzeCoverage(buildings, cranes) {
+            const coverageResults = [];
+            let coveredBuildings = 0;
+            
+            buildings.forEach(building => {
+                let isCovered = false;
+                
+                cranes.forEach(crane => {
+                    // 计算水平距离
+                    const horizontalDist = calculateDistance(building.center, crane.position);
+                    
+                    // 检查高度是否足够（考虑安全余量）
+                    const heightMargin = parseFloat(document.getElementById('height-margin').value) || 5;
+                    const heightSufficient = crane.height >= (building.height + heightMargin);
+                    
+                    // 检查臂长是否足够
+                    const armSufficient = crane.armLength >= horizontalDist;
+                    
+                    // 覆盖状态
+                    const coverage = heightSufficient && armSufficient;
+                    
+                    coverageResults.push({
+                        craneId: crane.id,
+                        craneName: crane.name,
+                        buildingId: building.id,
+                        buildingName: building.name,
+                        horizontalDist: horizontalDist.toFixed(2),
+                        heightSufficient: heightSufficient ? '是' : '否',
+                        armSufficient: armSufficient ? '是' : '否',
+                        coverage: coverage
+                    });
+                    
+                    if (coverage && !isCovered) {
+                        isCovered = true;
+                        coveredBuildings++;
+                    }
+                });
+            });
+            
+            const coverageRate = (coveredBuildings / buildings.length) * 100;
+            
+            return {
+                coverageResults: coverageResults,
+                coverageRate: coverageRate.toFixed(1),
+                coveredBuildings: coveredBuildings,
+                totalBuildings: buildings.length
+            };
+        }
+        
+        // 分析安全性
+        function analyzeSafety(cranes) {
+            const safetyResults = [];
+            let safetyScore = 100;
+            const minDistance = parseFloat(document.getElementById('safety-distance').value) || 10;
+            
+            // 检查塔吊间距
+            for (let i = 0; i < cranes.length; i++) {
+                for (let j = i + 1; j < cranes.length; j++) {
+                    const crane1 = cranes[i];
+                    const crane2 = cranes[j];
+                    const distance = calculateDistance(crane1.position, crane2.position);
+                    
+                    const distanceStatus = distance >= minDistance;
+                    if (!distanceStatus) safetyScore -= 20;
+                    
+                    safetyResults.push({
+                        check: `${crane1.name}与${crane2.name}间距`,
+                        result: distance.toFixed(2) + "m",
+                        required: `≥${minDistance}m`,
+                        status: distanceStatus ? "安全" : "危险",
+                        safe: distanceStatus
+                    });
+                }
+            }
+            
+            // 检查塔吊高度
+            cranes.forEach(crane => {
+                const heightStatus = crane.height > 0;
+                if (!heightStatus) safetyScore -= 10;
+                
+                safetyResults.push({
+                    check: `${crane.name}高度`,
+                    result: crane.height + "m",
+                    required: ">0m",
+                    status: heightStatus ? "合理" : "不合理",
+                    safe: heightStatus
+                });
+            });
+            
+            // 检查臂长
+            cranes.forEach(crane => {
+                const armStatus = crane.armLength > 0;
+                if (!armStatus) safetyScore -= 10;
+                
+                safetyResults.push({
+                    check: `${crane.name}臂长`,
+                    result: crane.armLength + "m",
+                    required: ">0m",
+                    status: armStatus ? "合理" : "不合理",
+                    safe: armStatus
+                });
+            });
+            
+            // 检查与建筑物的距离
+            buildingsData.forEach(building => {
+                cranes.forEach(crane => {
+                    const distToBuilding = calculateDistance(crane.position, building.center);
+                    const buildingDistanceStatus = distToBuilding >= 5; // 最小距离5米
+                    if (!buildingDistanceStatus) safetyScore -= 5;
+                    
+                    safetyResults.push({
+                        check: `${crane.name}与${building.name}距离`,
+                        result: distToBuilding.toFixed(2) + "m",
+                        required: "≥5m",
+                        status: buildingDistanceStatus ? "安全" : "过近",
+                        safe: buildingDistanceStatus
+                    });
+                });
+            });
+            
+            safetyScore = Math.max(0, safetyScore);
+            
+            return {
+                safetyResults: safetyResults,
+                safetyScore: safetyScore
+            };
+        }
+        
+        // 分析优化
+        function analyzeOptimization(buildings, cranes) {
+            const optimizationResults = [];
+            
+            // 覆盖优化建议
+            const coverageWeightValue = parseFloat(document.getElementById('coverage-weight').value) / 100;
+            const costWeightValue = parseFloat(document.getElementById('cost-weight').value) / 100;
+            
+            // 找出未覆盖的建筑物
+            const uncoveredBuildings = [];
+            buildings.forEach(building => {
+                let isCovered = false;
+                cranes.forEach(crane => {
+                    const horizontalDist = calculateDistance(building.center, crane.position);
+                    const heightMargin = parseFloat(document.getElementById('height-margin').value) || 5;
+                    const heightSufficient = crane.height >= (building.height + heightMargin);
+                    const armSufficient = crane.armLength >= horizontalDist;
+                    
+                    if (heightSufficient && armSufficient) {
+                        isCovered = true;
+                    }
+                });
+                
+                if (!isCovered) {
+                    uncoveredBuildings.push(building);
+                }
+            });
+            
+            // 为未覆盖的建筑物提供建议
+            uncoveredBuildings.forEach(building => {
+                // 找到最近的塔吊
+                let nearestCrane = null;
+                let minDistance = Infinity;
+                
+                cranes.forEach(crane => {
+                    const distance = calculateDistance(building.center, crane.position);
+                    if (distance < minDistance) {
+                        minDistance = distance;
+                        nearestCrane = crane;
+                    }
+                });
+                
+                if (nearestCrane) {
+                    optimizationResults.push({
+                        suggestion: `调整${nearestCrane.name}位置或参数以覆盖${building.name}`,
+                        current: `距离${minDistance.toFixed(2)}m，当前臂长${nearestCrane.armLength}m`,
+                        recommended: `臂长增加到${(minDistance + 5).toFixed(2)}m或移动塔吊位置`,
+                        improvement: "覆盖未覆盖的建筑物"
+                    });
+                }
+            });
+            
+            // 检查塔吊高度是否足够
+            const maxBuildingHeight = Math.max(...buildings.map(b => b.height));
+            const heightMargin = parseFloat(document.getElementById('height-margin').value) || 5;
+            const requiredHeight = maxBuildingHeight + heightMargin;
+            
+            cranes.forEach(crane => {
+                if (crane.height < requiredHeight) {
+                    optimizationResults.push({
+                        suggestion: `增加${crane.name}高度`,
+                        current: `${crane.height}m`,
+                        recommended: `${requiredHeight}m`,
+                        improvement: "确保覆盖所有建筑物"
+                    });
+                }
+            });
+            
+            // 检查是否有冗余塔吊（覆盖范围重叠过多）
+            for (let i = 0; i < cranes.length; i++) {
+                for (let j = i + 1; j < cranes.length; j++) {
+                    const crane1 = cranes[i];
+                    const crane2 = cranes[j];
+                    const distance = calculateDistance(crane1.position, crane2.position);
+                    const overlapRadius = (crane1.armLength + crane2.armLength) - distance;
+                    
+                    if (overlapRadius > crane1.armLength * 0.5) { // 重叠超过50%
+                        optimizationResults.push({
+                            suggestion: `减少${crane1.name}和${crane2.name}的重叠`,
+                            current: `重叠半径${overlapRadius.toFixed(2)}m`,
+                            recommended: "调整其中一台塔吊位置或减少臂长",
+                            improvement: "减少资源浪费，提高经济性"
+                        });
+                    }
+                }
+            }
+            
+            // 计算优化得分
+            const coverageRate = parseFloat(analysisResults.coverageRate);
+            const safetyScore = analysisResults.safety.safetyScore;
+            
+            // 简单成本模型（塔吊数量 + 高度 + 臂长）
+            const costScore = 100 - (cranes.length * 10 + cranes.reduce((sum, crane) => sum + crane.height / 10 + crane.armLength / 5, 0));
+            const normalizedCostScore = Math.max(0, Math.min(100, costScore));
+            
+            // 综合优化得分
+            const optimizationScore = 
+                coverageRate * coverageWeightValue + 
+                safetyScore * 0.3 + 
+                normalizedCostScore * costWeightValue;
+            
+            return {
+                optimizationResults: optimizationResults,
+                coverageScore: coverageRate,
+                safetyScore: safetyScore,
+                costScore: normalizedCostScore.toFixed(1),
+                optimizationScore: optimizationScore.toFixed(1)
+            };
+        }
+        
+        // 更新结果UI
+        function updateResultsUI(results) {
+            // 更新覆盖分析
+            document.getElementById('coverage-rate').textContent = `${results.coverageRate}%`;
+            document.getElementById('coverage-progress').style.width = `${results.coverageRate}%`;
+            
+            // 更新安全评估
+            document.getElementById('safety-score').textContent = results.safety.safetyScore;
+            document.getElementById('safety-progress').style.width = `${results.safety.safetyScore}%`;
+            
+            // 更新经济性评估
+            document.getElementById('cost-score').textContent = results.optimization.costScore;
+            document.getElementById('cost-progress').style.width = `${results.optimization.costScore}%`;
+            
+            // 更新优化结果
+            document.getElementById('optimization-score').textContent = results.optimization.optimizationScore;
+            document.getElementById('optimization-progress').style.width = `${results.optimization.optimizationScore}%`;
+            
+            // 更新覆盖分析表
+            const coverageTableBody = document.getElementById('coverage-table-body');
+            coverageTableBody.innerHTML = '';
+            
+            if (results.coverageResults.length === 0) {
+                coverageTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px; color: #666;">暂无覆盖数据</td></tr>';
+            } else {
+                results.coverageResults.forEach(result => {
+                    const row = document.createElement('tr');
+                    const statusClass = result.coverage ? 'status-good' : 'status-error';
+                    const statusText = result.coverage ? '已覆盖' : '未覆盖';
+                    
+                    row.innerHTML = `
+                        <td>${result.craneName}</td>
+                        <td>${result.buildingName}</td>
+                        <td>${result.horizontalDist}</td>
+                        <td>${result.heightSufficient}</td>
+                        <td>${result.armSufficient}</td>
+                        <td><span class="status-indicator ${statusClass}"></span>${statusText}</td>
+                    `;
+                    coverageTableBody.appendChild(row);
+                });
+            }
+            
+            // 更新安全检查表
+            const safetyTableBody = document.getElementById('safety-table-body');
+            safetyTableBody.innerHTML = '';
+            
+            if (results.safety.safetyResults.length === 0) {
+                safetyTableBody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 20px; color: #666;">暂无安全检查数据</td></tr>';
+            } else {
+                results.safety.safetyResults.forEach(result => {
+                    const row = document.createElement('tr');
+                    const statusClass = result.safe ? 'status-good' : 'status-error';
+                    
+                    row.innerHTML = `
+                        <td>${result.check}</td>
+                        <td>${result.result}</td>
+                        <td>${result.required}</td>
+                        <td><span class="status-indicator ${statusClass}"></span>${result.status}</td>
+                    `;
+                    safetyTableBody.appendChild(row);
+                });
+            }
+            
+            // 更新优化建议表
+            const optimizationTableBody = document.getElementById('optimization-table-body');
+            optimizationTableBody.innerHTML = '';
+            
+            if (results.optimization.optimizationResults.length === 0) {
+                optimizationTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" style="text-align: center; padding: 20px; color: #666;">
+                            <i class="fas fa-check-circle" style="color: #40c057; margin-right: 8px;"></i>
+                            当前布置方案已最优，无需调整
+                        </td>
+                    </tr>
+                `;
+            } else {
+                results.optimization.optimizationResults.forEach(result => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${result.suggestion}</td>
+                        <td>${result.current}</td>
+                        <td>${result.recommended}</td>
+                        <td>${result.improvement}</td>
+                    `;
+                    optimizationTableBody.appendChild(row);
+                });
+            }
+        }
+        
+        // 更新坐标数据显示
+        function updateCoordinatesDisplay() {
+            const buildingsTextarea = document.getElementById('buildings-coordinates');
+            const cranesTextarea = document.getElementById('cranes-coordinates');
+            
+            let buildingsText = '';
+            buildingsData.forEach(building => {
+                buildingsText += `${building.name} (高度: ${building.height}m)\n`;
+                building.bottomPoints.forEach((point, index) => {
+                    buildingsText += `  角点${index + 1}: (${point[0]}, ${point[1]}, ${point[2]})\n`;
+                });
+                buildingsText += `  中心点: (${building.center[0].toFixed(2)}, ${building.center[1].toFixed(2)}, ${building.center[2].toFixed(2)})\n\n`;
+            });
+            
+            let cranesText = '';
+            cranesData.forEach(crane => {
+                cranesText += `${crane.name}\n`;
+                cranesText += `  位置: (${crane.position[0]}, ${crane.position[1]}, ${crane.position[2]})\n`;
+                cranesText += `  高度: ${crane.height}m\n`;
+                cranesText += `  臂长: ${crane.armLength}m\n`;
+                cranesText += `  旋转: ${crane.rotation}°\n\n`;
+            });
+            
+            buildingsTextarea.value = buildingsText;
+            cranesTextarea.value = cranesText;
+        }
+        
+        // 生成可视化
+        function generateVisualizations(buildings, cranes, results) {
+            // 生成平面布置图
+            generatePlanView(buildings, cranes);
+            
+            // 生成立面布置图
+            generateElevationView(buildings, cranes);
+        }
+        
+        // 生成平面布置图
+        function generatePlanView(buildings, cranes) {
+            const traces = [];
+            
+            // 添加建筑物轮廓
+            buildings.forEach(building => {
+                // 底面轮廓
+                const x = building.bottomPoints.map(p => p[0]);
+                const y = building.bottomPoints.map(p => p[1]);
+                // 闭合多边形
+                x.push(building.bottomPoints[0][0]);
+                y.push(building.bottomPoints[0][1]);
+                
+                traces.push({
+                    x: x,
+                    y: y,
+                    mode: 'lines+markers',
+                    type: 'scatter',
+                    name: building.name,
+                    fill: 'toself',
+                    fillcolor: building.color + '33', // 添加透明度
+                    line: { color: building.color, width: 2 },
+                    marker: { size: 6, color: building.color }
+                });
+                
+                // 建筑物中心点和标签
+                traces.push({
+                    x: [building.center[0]],
+                    y: [building.center[1]],
+                    mode: 'markers+text',
+                    type: 'scatter',
+                    name: `${building.name}中心`,
+                    text: [building.name],
+                    textposition: 'top center',
+                    marker: { 
+                        size: 10, 
+                        color: building.color,
+                        symbol: 'square'
+                    },
+                    showlegend: false
+                });
+            });
+            
+            // 添加塔吊位置和覆盖范围
+            cranes.forEach(crane => {
+                // 塔吊位置
+                traces.push({
+                    x: [crane.position[0]],
+                    y: [crane.position[1]],
+                    mode: 'markers+text',
+                    type: 'scatter',
+                    name: crane.name,
+                    text: [crane.name],
+                    textposition: 'top center',
+                    marker: { 
+                        size: 15, 
+                        color: crane.color,
+                        symbol: 'triangle-up'
+                    }
+                });
+                
+                // 覆盖范围圆（使用散点图模拟）
+                const circlePoints = 100;
+                const circleX = [];
+                const circleY = [];
+                
+                for (let i = 0; i <= circlePoints; i++) {
+                    const angle = (i / circlePoints) * 2 * Math.PI;
+                    circleX.push(crane.position[0] + crane.armLength * Math.cos(angle));
+                    circleY.push(crane.position[1] + crane.armLength * Math.sin(angle));
+                }
+                
+                traces.push({
+                    x: circleX,
+                    y: circleY,
+                    mode: 'lines',
+                    type: 'scatter',
+                    name: `${crane.name}覆盖范围`,
+                    line: { color: crane.color + '66', width: 1 }, // 添加透明度
+                    fillcolor: crane.color + '22',
+                    fill: 'toself',
+                    showlegend: true
+                });
+            });
+            
+            // 布局配置
+            const layout = {
+                title: '塔吊平面布置图',
+                xaxis: { title: 'X坐标 (m)', scaleanchor: 'y' },
+                yaxis: { title: 'Y坐标 (m)' },
+                showlegend: true,
+                legend: { x: 1, y: 1, xanchor: 'right' },
+                width: document.getElementById('plot-container').offsetWidth,
+                height: document.getElementById('plot-container').offsetHeight - 50,
+                hovermode: 'closest',
+                annotations: []
+            };
+            
+            // 添加覆盖状态标注
+            if (analysisResults && analysisResults.coverageResults) {
+                analysisResults.coverageResults.forEach(result => {
+                    if (result.coverage) {
+                        const building = buildings.find(b => b.id === result.buildingId);
+                        const crane = cranes.find(c => c.id === result.craneId);
+                        
+                        if (building && crane) {
+                            layout.annotations.push({
+                                x: building.center[0],
+                                y: building.center[1],
+                                ax: crane.position[0],
+                                ay: crane.position[1],
+                                xref: 'x',
+                                yref: 'y',
+                                axref: 'x',
+                                ayref: 'y',
+                                showarrow: true,
+                                arrowhead: 2,
+                                arrowsize: 1,
+                                arrowwidth: 1,
+                                arrowcolor: '#40c057',
+                                text: '',
+                                opacity: 0.5
+                            });
+                        }
+                    }
+                });
+            }
+            
+            Plotly.newPlot('plot-container', traces, layout);
+        }
+        
+        // 生成立面布置图
+        function generateElevationView(buildings, cranes) {
+            // X-Z平面立面图
+            const xzTraces = [];
+            
+            // 添加建筑物立面
+            buildings.forEach(building => {
+                // 找到建筑物的最小和最大X坐标
+                const xCoords = building.bottomPoints.map(p => p[0]);
+                const minX = Math.min(...xCoords);
+                const maxX = Math.max(...xCoords);
+                const width = maxX - minX;
+                
+                xzTraces.push({
+                    x: [minX, minX, maxX, maxX, minX],
+                    y: [0, building.height, building.height, 0, 0],
+                    mode: 'lines',
+                    type: 'scatter',
+                    name: building.name,
+                    fill: 'toself',
+                    fillcolor: building.color + '44',
+                    line: { color: building.color, width: 2 }
+                });
+                
+                // 建筑物标签
+                xzTraces.push({
+                    x: [(minX + maxX) / 2],
+                    y: [building.height / 2],
+                    mode: 'text',
+                    type: 'scatter',
+                    text: [building.name],
+                    textposition: 'middle center',
+                    showlegend: false,
+                    textfont: {
+                        color: building.color,
+                        size: 12,
+                        weight: 'bold'
+                    }
+                });
+            });
+            
+            // 添加塔吊立面
+            cranes.forEach(crane => {
+                // 塔吊立柱
+                xzTraces.push({
+                    x: [crane.position[0], crane.position[0]],
+                    y: [0, crane.height],
+                    mode: 'lines',
+                    type: 'scatter',
+                    name: `${crane.name}立柱`,
+                    line: { color: crane.color, width: 3 }
+                });
+                
+                // 塔吊臂
+                xzTraces.push({
+                    x: [crane.position[0], crane.position[0] + crane.armLength * 0.7],
+                    y: [crane.height * 0.9, crane.height * 0.9],
+                    mode: 'lines',
+                    type: 'scatter',
+                    name: `${crane.name}臂`,
+                    line: { color: crane.color, width: 2, dash: 'dash' }
+                });
+                
+                // 塔吊标签
+                xzTraces.push({
+                    x: [crane.position[0]],
+                    y: [crane.height + 2],
+                    mode: 'text',
+                    type: 'scatter',
+                    text: [crane.name],
+                    textposition: 'top center',
+                    showlegend: false,
+                    textfont: {
+                        color: crane.color,
+                        size: 12,
+                        weight: 'bold'
+                    }
+                });
+            });
+            
+            // 添加高度参考线
+            const maxHeight = Math.max(
+                ...buildings.map(b => b.height),
+                ...cranes.map(c => c.height)
+            );
+            
+            for (let h = 0; h <= maxHeight; h += 10) {
+                xzTraces.push({
+                    x: [0, 200],
+                    y: [h, h],
+                    mode: 'lines',
+                    type: 'scatter',
+                    name: `高度${h}m`,
+                    line: { color: '#ccc', width: 0.5, dash: 'dot' },
+                    showlegend: false
+                });
+            }
+            
+            const layout = {
+                title: '立面布置图 (X-Z平面)',
+                xaxis: { title: 'X坐标 (m)', range: [0, 180] },
+                yaxis: { title: '高度 (m)', range: [0, maxHeight + 10] },
+                showlegend: true,
+                width: document.getElementById('elevation-plot').offsetWidth,
+                height: document.getElementById('elevation-plot').offsetHeight - 50,
+                hovermode: 'closest'
+            };
+            
+            Plotly.newPlot('elevation-plot', xzTraces, layout);
+        }
+        
+        // 加载案例数据
+        function loadSampleData() {
+            // 清空现有数据
+            buildingsContainer.innerHTML = '';
+            cranesContainer.innerHTML = '';
+            
+            buildingCounter = 0;
+            craneCounter = 0;
+            
+            // 加载建筑物数据
+            sampleData.buildings.forEach(building => {
+                buildingCounter++;
+                const buildingId = `building-${buildingCounter}`;
+                
+                // 构建角点HTML
+                let pointsHTML = '';
+                building.bottomPoints.forEach((point, index) => {
+                    pointsHTML += `
+                        <div class="point-row">
+                            <label>角点${index + 1}:</label>
+                            <input type="text" class="point-input" value="${point.join(',')}">
+                            <button class="btn btn-danger btn-sm" onclick="removePoint(this)" style="padding: 5px 10px;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    `;
+                });
+                
+                const buildingHTML = `
+                    <div class="building-item" id="${buildingId}">
+                        <div class="item-header">
+                            <div class="item-title">
+                                <i class="fas fa-building"></i>
+                                <span>${building.name}</span>
+                            </div>
+                            <div class="item-actions">
+                                <button class="btn btn-secondary btn-sm" onclick="addPoint('${buildingId}')">
+                                    <i class="fas fa-plus"></i> 添加角点
+                                </button>
+                                <button class="btn btn-danger btn-sm" onclick="removeBuilding('${buildingId}')">
+                                    <i class="fas fa-trash"></i> 删除
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>建筑物名称</label>
+                            <input type="text" class="building-name" value="${building.name}">
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>顶面高度 (m)</label>
+                            <input type="number" class="building-height" value="${building.topHeight}" min="1" max="500">
+                        </div>
+                        
+                        <div class="section-title" style="margin-top: 15px;">
+                            <i class="fas fa-draw-polygon"></i>
+                            <span>底面角点坐标 (x,y,z)</span>
+                        </div>
+                        
+                        <div class="points-container" id="${buildingId}-points">
+                            ${pointsHTML}
+                        </div>
+                    </div>
+                `;
+                
+                buildingsContainer.insertAdjacentHTML('beforeend', buildingHTML);
+            });
+            
+            // 加载塔吊数据
+            sampleData.cranes.forEach(crane => {
+                craneCounter++;
+                const craneId = `crane-${craneCounter}`;
+                
+                const craneHTML = `
+                    <div class="crane-item" id="${craneId}">
+                        <div class="item-header">
+                            <div class="item-title">
+                                <i class="fas fa-crane"></i>
+                                <span>${crane.name}</span>
+                            </div>
+                            <div class="item-actions">
+                                <button class="btn btn-danger btn-sm" onclick="removeCrane('${craneId}')">
+                                    <i class="fas fa-trash"></i> 删除
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>塔吊名称</label>
+                            <input type="text" class="crane-name" value="${crane.name}">
+                        </div>
+                        
+                        <div class="dimension-inputs">
+                            <div class="input-group">
+                                <label>底面角点 (x,y,z)</label>
+                                <input type="text" class="crane-position" value="${crane.position.join(',')}">
+                            </div>
+                            
+                            <div class="input-group">
+                                <label>塔吊高度 (m)</label>
+                                <input type="number" class="crane-height" value="${crane.height}" min="10" max="500">
+                            </div>
+                        </div>
+                        
+                        <div class="dimension-inputs">
+                            <div class="input-group">
+                                <label>塔吊臂长 (m)</label>
+                                <input type="number" class="crane-arm-length" value="${crane.armLength}" min="10" max="100">
+                            </div>
+                            
+                            <div class="input-group">
+                                <label>旋转范围 (°)</label>
+                                <input type="number" class="crane-rotation" value="360" min="90" max="360">
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                cranesContainer.insertAdjacentHTML('beforeend', craneHTML);
+            });
+            
+            showNotification("典型案例数据已加载", "success");
+            
+            // 自动执行分析
+            setTimeout(() => {
+                performAnalysis();
+            }, 500);
+        }
+        
+        // 处理JSON文件上传
+        function handleJSONUpload(event) {
+            const file = event.target.files[0];
+            const dataType = event.target.getAttribute('data-type');
+            
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    
+                    if (dataType === 'buildings') {
+                        importBuildingsData(data);
+                    } else if (dataType === 'cranes') {
+                        importCranesData(data);
+                    } else {
+                        // 完整项目数据
+                        if (data.buildings) {
+                            importBuildingsData(data.buildings);
+                        }
+                        if (data.cranes) {
+                            importCranesData(data.cranes);
+                        }
+                    }
+                    
+                    showNotification("数据导入成功！", "success");
+                } catch (error) {
+                    console.error("JSON解析错误:", error);
+                    showNotification("JSON文件解析失败: " + error.message, "error");
+                }
+            };
+            reader.readAsText(file);
+            
+            // 重置文件输入
+            event.target.value = '';
+        }
+        
+        // 导入建筑物数据
+        function importBuildingsData(buildingsData) {
+            // 清空现有建筑物
+            buildingsContainer.innerHTML = '';
+            buildingCounter = 0;
+            
+            if (!Array.isArray(buildingsData)) {
+                showNotification("建筑物数据格式错误，应为数组", "error");
+                return;
+            }
+            
+            buildingsData.forEach(building => {
+                buildingCounter++;
+                const buildingId = `building-${buildingCounter}`;
+                const buildingName = building.name || `建筑物${buildingCounter}`;
+                const height = building.topHeight || building.height || 30;
+                const points = building.bottomPoints || building.points || [
+                    [0, 0, 0],
+                    [10, 0, 0],
+                    [10, 10, 0],
+                    [0, 10, 0]
+                ];
+                
+                // 构建角点HTML
+                let pointsHTML = '';
+                points.forEach((point, index) => {
+                    pointsHTML += `
+                        <div class="point-row">
+                            <label>角点${index + 1}:</label>
+                            <input type="text" class="point-input" value="${point.join(',')}">
+                            <button class="btn btn-danger btn-sm" onclick="removePoint(this)" style="padding: 5px 10px;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    `;
+                });
+                
+                const buildingHTML = `
+                    <div class="building-item" id="${buildingId}">
+                        <div class="item-header">
+                            <div class="item-title">
+                                <i class="fas fa-building"></i>
+                                <span>${buildingName}</span>
+                            </div>
+                            <div class="item-actions">
+                                <button class="btn btn-secondary btn-sm" onclick="addPoint('${buildingId}')">
+                                    <i class="fas fa-plus"></i> 添加角点
+                                </button>
+                                <button class="btn btn-danger btn-sm" onclick="removeBuilding('${buildingId}')">
+                                    <i class="fas fa-trash"></i> 删除
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>建筑物名称</label>
+                            <input type="text" class="building-name" value="${buildingName}">
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>顶面高度 (m)</label>
+                            <input type="number" class="building-height" value="${height}" min="1" max="500">
+                        </div>
+                        
+                        <div class="section-title" style="margin-top: 15px;">
+                            <i class="fas fa-draw-polygon"></i>
+                            <span>底面角点坐标 (x,y,z)</span>
+                        </div>
+                        
+                        <div class="points-container" id="${buildingId}-points">
+                            ${pointsHTML}
+                        </div>
+                    </div>
+                `;
+                
+                buildingsContainer.insertAdjacentHTML('beforeend', buildingHTML);
+            });
+        }
+        
+        // 导入塔吊数据
+        function importCranesData(cranesData) {
+            // 清空现有塔吊
+            cranesContainer.innerHTML = '';
+            craneCounter = 0;
+            
+            if (!Array.isArray(cranesData)) {
+                showNotification("塔吊数据格式错误，应为数组", "error");
+                return;
+            }
+            
+            cranesData.forEach(crane => {
+                craneCounter++;
+                const craneId = `crane-${craneCounter}`;
+                const craneName = crane.name || `塔吊${craneCounter}`;
+                const position = crane.position || [0, 0, 0];
+                const height = crane.height || 50;
+                const armLength = crane.armLength || 40;
+                
+                const craneHTML = `
+                    <div class="crane-item" id="${craneId}">
+                        <div class="item-header">
+                            <div class="item-title">
+                                <i class="fas fa-crane"></i>
+                                <span>${craneName}</span>
+                            </div>
+                            <div class="item-actions">
+                                <button class="btn btn-danger btn-sm" onclick="removeCrane('${craneId}')">
+                                    <i class="fas fa-trash"></i> 删除
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>塔吊名称</label>
+                            <input type="text" class="crane-name" value="${craneName}">
+                        </div>
+                        
+                        <div class="dimension-inputs">
+                            <div class="input-group">
+                                <label>底面角点 (x,y,z)</label>
+                                <input type="text" class="crane-position" value="${position.join(',')}">
+                            </div>
+                            
+                            <div class="input-group">
+                                <label>塔吊高度 (m)</label>
+                                <input type="number" class="crane-height" value="${height}" min="10" max="500">
+                            </div>
+                        </div>
+                        
+                        <div class="dimension-inputs">
+                            <div class="input-group">
+                                <label>塔吊臂长 (m)</label>
+                                <input type="number" class="crane-arm-length" value="${armLength}" min="10" max="100">
+                            </div>
+                            
+                            <div class="input-group">
+                                <label>旋转范围 (°)</label>
+                                <input type="number" class="crane-rotation" value="360" min="90" max="360">
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                cranesContainer.insertAdjacentHTML('beforeend', craneHTML);
+            });
+        }
+        
+        // 导出所有数据
+        function exportAllData() {
+            const buildings = getBuildingsData();
+            const cranes = getCranesData();
+            
+            if (!buildings || !cranes) {
+                return;
+            }
+            
+            const projectData = {
+                projectName: "塔吊布置分析项目",
+                exportTime: new Date().toISOString(),
+                buildings: buildings.map(b => ({
+                    name: b.name,
+                    bottomPoints: b.bottomPoints,
+                    topHeight: b.height
+                })),
+                cranes: cranes.map(c => ({
+                    name: c.name,
+                    position: c.position,
+                    height: c.height,
+                    armLength: c.armLength,
+                    rotation: c.rotation || 360
+                }))
+            };
+            
+            const dataStr = JSON.stringify(projectData, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `塔吊布置项目_${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification("项目数据已导出", "success");
+        }
+        
+        // 下载建筑物模板
+        function downloadBuildingTemplate() {
+            const template = {
+                buildings: [
+                    {
+                        name: "建筑物1",
+                        bottomPoints: [
+                            [0, 0, 0],
+                            [10, 0, 0],
+                            [10, 10, 0],
+                            [0, 10, 0]
+                        ],
+                        topHeight: 30
+                    },
+                    {
+                        name: "建筑物2",
+                        bottomPoints: [
+                            [20, 5, 0],
+                            [35, 5, 0],
+                            [35, 20, 0],
+                            [20, 20, 0]
+                        ],
+                        topHeight: 25
+                    }
+                ]
+            };
+            
+            const dataStr = JSON.stringify(template, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = "建筑物数据模板.json";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification("建筑物模板已下载", "success");
+        }
+        
+        // 下载塔吊模板
+        function downloadCraneTemplate() {
+            const template = {
+                cranes: [
+                    {
+                        name: "塔吊1",
+                        position: [5, 5, 0],
+                        height: 50,
+                        armLength: 40,
+                        rotation: 360
+                    },
+                    {
+                        name: "塔吊2",
+                        position: [30, 15, 0],
+                        height: 45,
+                        armLength: 35,
+                        rotation: 360
+                    }
+                ]
+            };
+            
+            const dataStr = JSON.stringify(template, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = "塔吊数据模板.json";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification("塔吊模板已下载", "success");
+        }
+        
+        // 导出报告
+        function exportReport() {
+            if (!analysisResults || Object.keys(analysisResults).length === 0) {
+                showNotification("请先执行分析再生成报告", "warning");
+                return;
+            }
+            
+            showNotification("正在生成Word报告...", "success");
+            
+            // 创建报告内容
+            const reportContent = `
+塔吊布置分析报告
+====================
+
+项目名称: 智能化塔吊布置分析
+生成时间: ${new Date().toLocaleString()}
+
+1. 项目概况
+------------
+建筑物数量: ${analysisResults.totalBuildings}
+塔吊数量: ${cranesData.length}
+分析算法: ${document.getElementById('algorithm').value}
+
+2. 覆盖分析结果
+---------------
+总体覆盖率: ${analysisResults.coverageRate}%
+覆盖建筑物数量: ${analysisResults.coveredBuildings}/${analysisResults.totalBuildings}
+
+3. 安全评估结果
+---------------
+安全指数: ${analysisResults.safety.safetyScore}/100
+
+4. 优化建议
+-----------
+${analysisResults.optimization.optimizationResults.length > 0 
+    ? analysisResults.optimization.optimizationResults.map(r => 
+        `- ${r.suggestion}: ${r.current} → ${r.recommended} (${r.improvement})`
+      ).join('\n')
+    : '当前布置方案已最优，无需调整。'}
+
+5. 综合评分
+-----------
+综合优化得分: ${analysisResults.optimization.optimizationScore}/100
+
+6. 详细数据
+-----------
+${buildingsData.map(b => `${b.name}: 高度${b.height}m，角点${b.bottomPoints.length}个`).join('\n')}
+
+${cranesData.map(c => `${c.name}: 位置(${c.position.join(',')})，高度${c.height}m，臂长${c.armLength}m`).join('\n')}
+            `;
+            
+            // 创建Blob并下载
+            const blob = new Blob([reportContent], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `塔吊布置分析报告_${new Date().toISOString().slice(0,10)}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification("报告已生成并下载", "success");
+        }
+        
+        // 初始化应用
+        function initApp() {
+            initEventListeners();
+            
+            // 添加初始建筑物和塔吊
+            addBuilding();
+            addBuilding();
+            addCrane();
+            
+            // 显示初始化通知
+            setTimeout(() => {
+                showNotification("智能化塔吊布置分析系统已就绪", "success");
+            }, 500);
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>

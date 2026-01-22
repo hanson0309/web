@@ -1,0 +1,211 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DCM施工数据智能化分析系统 (ASCE)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root {
+    --primary-color: #0056b3;
+    --bg-color: #f4f7f6;
+    --card-bg: #ffffff;
+    --text-color: #333;
+}
+body {
+    font-family: Arial, "Microsoft YaHei", sans-serif;
+    background: var(--bg-color);
+    margin: 0;
+    padding: 20px;
+}
+.header {
+    text-align: center;
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+}
+.container {
+    max-width: 1200px;
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 20px;
+}
+.panel {
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+}
+label { font-weight: bold; display:block; margin-top:10px; }
+input, select, button {
+    width:100%; padding:8px; margin-top:5px;
+}
+button {
+    background:#0056b3; color:#fff; border:none; cursor:pointer;
+}
+.result-value { font-size:2rem; color:#0056b3; }
+.badge {
+    padding:5px 10px; border-radius:12px; color:#fff; font-weight:bold;
+}
+.badge-green{background:#28a745}
+.badge-yellow{background:#ffc107;color:#333}
+.badge-red{background:#dc3545}
+canvas{max-height:300px}
+</style>
+</head>
+
+<body>
+
+<!-- 试用期倒计时 -->
+<div id="trial-timer" style="
+position:fixed;top:0;left:0;right:0;
+background:#fff3cd;padding:10px;
+text-align:center;z-index:9999;">
+试用期剩余：计算中...
+</div>
+
+<div class="header">
+<h1>DCM施工数据智能化分析系统</h1>
+<p>算法参考 ASCE 2022</p>
+</div>
+
+<div class="container">
+<div class="panel">
+<label>地质类型</label>
+<select id="soilType">
+<option value="clay">海相黏土</option>
+<option value="silt">粉土</option>
+<option value="sand">砂土</option>
+<option value="gravel">砾质土</option>
+</select>
+
+<label>注水体积比</label>
+<input id="waterRatio" type="number" step="0.01" value="0.12">
+
+<label>水泥浆体积比</label>
+<input id="slurryRatio" type="number" step="0.01" value="0.35">
+
+<label>搅拌时间 (min/m)</label>
+<input id="mixingTime" type="number" step="0.1" value="3.5">
+
+<label>养护龄期 (天)</label>
+<input id="curingAge" type="number" value="28">
+
+<label>潮汐波动 (m/h)</label>
+<input id="tidal" type="number" step="0.01" value="0.2">
+
+<button onclick="analyzeDCM()">开始分析</button>
+</div>
+
+<div class="panel">
+<div>预测 UCS</div>
+<div class="result-value" id="ucsResult">-- MPa</div>
+<span id="qualityBadge" class="badge badge-yellow">等待计算</span>
+
+<h4>决策建议</h4>
+<ul id="decisionList"><li>请输入参数</li></ul>
+
+<h4>关键因子重要性</h4>
+<canvas id="importanceChart"></canvas>
+
+<h4>均匀性风险</h4>
+<p id="covAnalysis">--</p>
+</div>
+</div>
+
+<script>
+/* ===================================================
+   试用期加密模块（与你原土工工具同一方法）
+=================================================== */
+(function(){
+    const encryptedTrialDays=[52]; // '4'
+    const trialDays=parseInt(String.fromCharCode(...encryptedTrialDays));
+
+    const encryptedPass=[97,100,109,105,110,50,48,50,53];
+    function decryptPass(){return String.fromCharCode(...encryptedPass);}
+
+    function getFingerprint(){
+        const c=document.createElement('canvas');
+        const ctx=c.getContext('2d');
+        ctx.fillText('fingerprint',2,2);
+        const fp=navigator.userAgent+screen.width+screen.height+c.toDataURL();
+        let h=0;
+        for(let i=0;i<fp.length;i++) h=((h<<5)-h+fp.charCodeAt(i))|0;
+        return h.toString(36);
+    }
+
+    const key='dcm_trial_'+getFingerprint();
+
+    document.addEventListener('keydown',e=>{
+        if(e.ctrlKey&&e.shiftKey&&e.key==='R'){
+            const p=prompt('管理员密码');
+            if(p===decryptPass()){
+                localStorage.removeItem(key);
+                alert('试用期已重置');
+            }
+        }
+    });
+
+    function update(ms){
+        const t=document.getElementById('trial-timer');
+        const d=Math.floor(ms/86400000);
+        const h=Math.floor(ms%86400000/3600000);
+        const m=Math.floor(ms%3600000/60000);
+        const s=Math.floor(ms%60000/1000);
+        t.innerText=`试用期剩余：${d} 天 ${h} 小时 ${m} 分 ${s} 秒`;
+        if(d<=1){t.style.background='#ff4d4d';t.style.color='#fff';}
+        else if(d<=5){t.style.background='#ffd700';}
+    }
+
+    let data=localStorage.getItem(key);
+    let first=data?JSON.parse(data).first:Date.now();
+    if(!data) localStorage.setItem(key,JSON.stringify({first}));
+
+    const total=trialDays*86400000;
+    setInterval(()=>{
+        const r=total-(Date.now()-first);
+        if(r<=0){
+            document.body.innerHTML='<h1 style="margin-top:120px;text-align:center;color:red;">试用期已到期</h1>';
+        } else update(r);
+    },1000);
+})();
+
+/* ===================================================
+   DCM 算法（未改动思路）
+=================================================== */
+let chart;
+window.onload=()=>{
+    chart=new Chart(document.getElementById('importanceChart'),{
+        type:'bar',
+        data:{
+            labels:['注水','土层','潮汐','搅拌','浆量'],
+            datasets:[{data:[2.8,2.6,2.2,2.1,1.8]}]
+        },
+        options:{indexAxis:'y'}
+    });
+};
+
+function analyzeDCM(){
+    const soil=soilType.value;
+    const w=+waterRatio.value;
+    const s=+slurryRatio.value;
+    const t=+mixingTime.value;
+    const a=+curingAge.value;
+    const td=+tidal.value;
+
+    const base={clay:3.5,silt:2.8,sand:3.0,gravel:2.5}[soil];
+    let ucs=(base+(0.15-w)*4+(s-0.35)*5+(t-3.5)*0.3)*(a>=28?1+Math.log(a/28)*0.4:a/28);
+    if(td>0.38) ucs*=0.85;
+
+    ucsResult.innerText=ucs.toFixed(2)+' MPa';
+    qualityBadge.className='badge '+(ucs>3?'badge-green':ucs>1.5?'badge-yellow':'badge-red');
+    qualityBadge.innerText=ucs>3?'质量优':ucs>1.5?'合格':'风险';
+
+    decisionList.innerHTML='<li>参数分析完成</li>';
+    covAnalysis.innerText=(w>0.2||td>0.3)?'均匀性风险偏高':'均匀性良好';
+}
+</script>
+
+</body>
+</html>

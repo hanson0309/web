@@ -1,0 +1,747 @@
+﻿<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V12.0 Intelligent Vibro-Pile Driving Control System</title>
+    <!-- Chart.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-primary: #e2e8f0;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-yellow: #f59e0b;
+            --accent-purple: #8b5cf6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 10px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        /* Header & Controls */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 10px 20px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .algo-select {
+            background: #334155;
+            color: white;
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #475569;
+            font-size: 14px;
+        }
+
+        button {
+            padding: 8px 16px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        
+        button.start { background: var(--accent-green); color: white; }
+        button.reset { background: var(--accent-red); color: white; }
+        button:hover { opacity: 0.9; }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            background: #334155;
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+
+        /* Status Dashboard */
+        .status-bar {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .metric-box {
+            background: var(--card-bg);
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            border-left: 3px solid var(--accent-blue);
+            position: relative;
+        }
+        .metric-box h4 { margin: 0; font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric-box .value { font-size: 18px; font-weight: bold; margin-top: 5px; }
+        .algo-badge { 
+            position: absolute; top: 2px; right: 2px; font-size: 9px; 
+            padding: 1px 4px; border-radius: 2px; background: #334155; color: #aaa; 
+        }
+
+        /* Tabs */
+        .tabs { display: flex; gap: 5px; }
+        .tab-btn {
+            background: #334155;
+            color: #94a3b8;
+            padding: 8px 15px;
+            border-radius: 8px 8px 0 0;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .tab-btn.active {
+            background: var(--card-bg);
+            color: var(--accent-blue);
+            font-weight: bold;
+            border-top: 2px solid var(--accent-blue);
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            background: var(--card-bg);
+            border-radius: 0 8px 8px 8px;
+            padding: 15px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .page { display: none; height: 100%; width: 100%; }
+        .page.active { display: block; }
+
+        .chart-container { position: relative; height: 100%; width: 100%; }
+
+        /* Report & Comparison Styles */
+        .report-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            height: 100%;
+            overflow-y: auto;
+        }
+        .report-card { background: #0f172a; padding: 20px; border-radius: 8px; }
+        
+        table.report-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        table.report-table th, table.report-table td { 
+            text-align: left; padding: 8px; border-bottom: 1px solid #334155; 
+        }
+        table.report-table th { color: #94a3b8; font-weight: 600; }
+        
+        .comp-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 15px;
+            height: 100%;
+        }
+        .comp-chart-box { background: #0f172a; padding: 10px; border-radius: 8px; }
+
+    </style>
+</head>
+<body>
+<!-- Trial countdown (default 4 days, add ?trial=10 for 10 days) -->
+<div id="trial-timer" style="position:fixed;top:0;left:0;right:0;background:#fff3cd;padding:10px;text-align:center;z-index:9999;">
+    Trial remaining: calculating...
+</div>
+<script>
+/* Trial lock module (same logic as DCM) */
+(function(){
+    const encryptedTrialDays4=[52];      // '4'
+    const encryptedTrialDays10=[49,48];  // '10'
+    const use10=new URLSearchParams(location.search).get('trial')==='10';
+    const trialDays=parseInt(String.fromCharCode(...(use10?encryptedTrialDays10:encryptedTrialDays4)));
+
+    const encryptedPass=[97,100,109,105,110,50,48,50,53];
+    const key='pile_v1_en_trial_'+trialDays+'_'+getFingerprint();
+
+    document.addEventListener('keydown',e=>{
+        if(e.ctrlKey&&e.shiftKey&&e.key==='R'){
+            const p=prompt('Admin Password');
+            if(p===decryptPass()){
+                localStorage.removeItem(key);
+                alert('Trial has been reset');
+            }
+        }
+    });
+
+    function decryptPass(){return String.fromCharCode(...encryptedPass);}
+    function getFingerprint(){
+        const c=document.createElement('canvas');
+        const ctx=c.getContext('2d');
+        ctx.fillText('fingerprint',2,2);
+        const fp=navigator.userAgent+screen.width+screen.height+c.toDataURL();
+        let h=0;
+        for(let i=0;i<fp.length;i++) h=((h<<5)-h+fp.charCodeAt(i))|0;
+        return h.toString(36);
+    }
+    function update(ms){
+        const t=document.getElementById('trial-timer');
+        const d=Math.floor(ms/86400000);
+        const h=Math.floor(ms%86400000/3600000);
+        const m=Math.floor(ms%3600000/60000);
+        const s=Math.floor(ms%60000/1000);
+        t.innerText=`Trial remaining: ${d} days ${h}h ${m}m ${s}s`;
+        if(d<=1){t.style.background='#ff4d4d';t.style.color='#fff';}
+        else if(d<=3){t.style.background='#ffd700';}
+    }
+
+    let data=localStorage.getItem(key);
+    let first=data?JSON.parse(data).first:Date.now();
+    if(!data) localStorage.setItem(key,JSON.stringify({first}));
+
+    const total=trialDays*86400000;
+    setInterval(()=>{
+        const r=total-(Date.now()-first);
+        if(r<=0){
+            document.body.innerHTML='<h1 style="margin-top:120px;text-align:center;color:red;">Trial Expired</h1>';
+        } else update(r);
+    },1000);
+})();
+</script>
+
+    <!-- Header -->
+    <div class="header">
+        <div>
+            <h2 style="margin:0;">V12.0 Intelligent Vibro-Pile Driving Control System</h2>
+            <span style="font-size: 12px; color: #94a3b8;">Pile: Steel Pipe (1m Dia) | Hammer Power: 280kW | Norms: ASTM/USCS</span>
+        </div>
+        <div class="controls">
+            <select id="algoSelect" class="algo-select">
+                <option value="manual">1. Manual Operation (Operator Judgment)</option>
+                <option value="pid">2. PID Closed-Loop Control</option>
+                <option value="adaptive">3. Adaptive Smart Control (Fuzzy Logic)</option>
+            </select>
+            <div class="slider-container">
+                <label>Sim Speed:</label>
+                <input type="range" id="speedSlider" min="1" max="40" value="5" step="1">
+                <span id="speedValue">5x</span>
+            </div>
+            <button class="start" id="btnStart" onclick="toggleSim()">Start Simulation</button>
+            <button class="reset" onclick="resetSim()">Reset Data</button>
+        </div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+        <div class="metric-box">
+            <span class="algo-badge" id="badgeAlgo">MANUAL</span>
+            <h4>Penetration Depth</h4>
+            <div class="value" id="valDepth">0.00 <span style="font-size:12px">m</span></div>
+        </div>
+        <div class="metric-box">
+            <h4>ROP (Speed)</h4>
+            <div class="value" id="valRate" style="color:var(--accent-green)">0.00 <span style="font-size:12px">m/min</span></div>
+        </div>
+        <div class="metric-box">
+            <h4>Motor Current</h4>
+            <div class="value" id="valCurrent" style="color:var(--accent-red)">0 <span style="font-size:12px">A</span></div>
+        </div>
+        <div class="metric-box">
+            <h4>Excitation Force</h4>
+            <div class="value" id="valForce">0 <span style="font-size:12px">kN</span></div>
+        </div>
+        <div class="metric-box">
+            <h4>SVE (Energy Index)</h4>
+            <div class="value" id="valSVE" style="color:var(--accent-yellow)">0.0 <span style="font-size:12px">MJ/m³</span></div>
+        </div>
+        <div class="metric-box">
+            <h4>Soil Stratigraphy</h4>
+            <div class="value" id="valSoil" style="font-size:14px; padding-top:4px;">Standby</div>
+        </div>
+        <div class="metric-box" style="border-left-color: var(--accent-purple);">
+            <h4>Decision / Action</h4>
+            <div class="value" id="valAction" style="font-size:12px; line-height:1.2;">-</div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <div class="tab-btn active" onclick="switchTab(1)">Page 1: Time History Curves</div>
+        <div class="tab-btn" onclick="switchTab(2)">Page 2: Depth Profile Curves</div>
+        <div class="tab-btn" onclick="switchTab(3)">Page 3: Quality Evaluation (QC)</div>
+        <div class="tab-btn" onclick="switchTab(4)" style="color:var(--accent-purple)">Page 4: Algorithm Comparison</div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Page 1: Time History -->
+        <div id="page1" class="page active">
+            <div class="chart-container">
+                <canvas id="chartTime"></canvas>
+            </div>
+        </div>
+
+        <!-- Page 2: Depth Profile -->
+        <div id="page2" class="page">
+            <div class="chart-container">
+                <canvas id="chartDepth"></canvas>
+            </div>
+        </div>
+
+        <!-- Page 3: Quality Report -->
+        <div id="page3" class="page">
+            <div id="reportPlaceholder" style="display:flex; justify-content:center; align-items:center; height:100%; color:#64748b;">
+                <h3>Waiting for construction completion (Depth target: 25m)...</h3>
+            </div>
+            <div id="reportContent" class="report-grid" style="display:none;">
+                <div class="report-card">
+                    <h3 style="margin-top:0;">Single Run QA/QC Score</h3>
+                    <div style="font-size:42px; color:var(--accent-green); font-weight:bold;" id="finalScore">-</div>
+                    <table class="report-table" style="margin-top:10px;">
+                        <tr><td>Est. Ultimate Bearing Capacity ($Q_u$)</td><td id="resBearing">- kN</td></tr>
+                        <tr><td>Est. Pile Head Settlement ($S$)</td><td id="resSettlement">- mm</td></tr>
+                        <tr><td>Total Energy Consumption</td><td id="resEnergy">- MJ</td></tr>
+                        <tr><td>Total Installation Time</td><td id="resTime">- min</td></tr>
+                    </table>
+                </div>
+                <div class="report-card">
+                    <h3>Stratigraphic Adaptability Analysis</h3>
+                    <table class="report-table">
+                        <thead>
+                            <tr><th>Depth Interval</th><th>Soil Type (USCS)</th><th>Avg. SVE (MJ/m³)</th><th>Evaluation</th></tr>
+                        </thead>
+                        <tbody id="layerAnalysisBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Page 4: Comparison -->
+        <div id="page4" class="page">
+            <div class="comp-grid">
+                <div class="comp-chart-box">
+                    <canvas id="compTimeChart"></canvas>
+                </div>
+                <div class="comp-chart-box">
+                    <canvas id="compEnergyChart"></canvas>
+                </div>
+                <div class="comp-chart-box" style="grid-column: 1 / -1;">
+                    <canvas id="compScoreChart"></canvas>
+                </div>
+            </div>
+            <div style="position:absolute; bottom:10px; right:20px; font-size:12px; color:#64748b;">
+                * Run simulation multiple times with different algorithms to see comparative data.
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- 1. System Configuration & Soil Models (Metric/USCS) ---
+    const CONFIG = {
+        pileLength: 25,         // Target Depth: 25 meters
+        maxDepth: 29.0,         // Max graphical depth
+        hammerMaxForce: 2500,   // Max Centrifugal Force (kN)
+        hammerMaxPower: 280,    // Max Power (kW)
+        // Soil Layers defined with USCS (Unified Soil Classification System) terminology
+        soilLayers: [
+            { top: 0, bottom: 18, name: "Soft Silt (ML)", resistanceBase: 25, color: "#94a3b8" },
+            { top: 18, bottom: 21, name: "Stiff Clay (CL)", resistanceBase: 70, color: "#f59e0b" },
+            { top: 21, bottom: 30, name: "Dense Sand (SP)", resistanceBase: 120, color: "#ef4444" }
+        ]
+    };
+
+    let simState = {
+        running: false,
+        finished: false,
+        time: 0, 
+        depth: 0, 
+        speedFactor: 5,
+        data: [],
+        algorithm: 'manual', // manual, pid, adaptive
+        forceOutput: 1500,   // Current Excitation Force
+        historyRuns: []      // Storage for comparative analysis
+    };
+
+    let timer = null;
+
+    // --- 2. Chart.js Initialization ---
+    const commonOptions = {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: '#cbd5e1' } } },
+        scales: { x: { grid: { color: '#334155' } }, y: { grid: { color: '#334155' } } }
+    };
+
+    // 2.1 Time History Chart
+    const chartTime = new Chart(document.getElementById('chartTime'), {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [
+                { label: 'Depth (m)', borderColor: '#fff', data: [], yAxisID: 'yDepth', pointRadius:0 },
+                { label: 'Current (A)', borderColor: '#ef4444', data: [], yAxisID: 'yAmp', pointRadius:0 },
+                { label: 'ROP (m/min)', borderColor: '#10b981', data: [], yAxisID: 'yAmp', pointRadius:0 },
+                { label: 'Force (kN)', borderColor: '#3b82f6', data: [], yAxisID: 'yAmp', pointRadius:0, hidden:true },
+                { label: 'SVE (MJ/m³)', borderColor: '#f59e0b', data: [], yAxisID: 'yAmp', pointRadius:0, hidden:true }
+            ]
+        },
+        options: {
+            ...commonOptions,
+            scales: {
+                yDepth: { type: 'linear', position: 'left', reverse: true, title: {display:true, text:'Depth (m)'} },
+                yAmp: { type: 'linear', position: 'right', title: {display:true, text:'Parameter Value'} }
+            }
+        }
+    });
+
+    // 2.2 Depth Profile Chart (X-Y Swapped)
+    const chartDepth = new Chart(document.getElementById('chartDepth'), {
+        type: 'line',
+        data: {
+            datasets: [
+                { label: 'Current (A)', borderColor: '#ef4444', data: [], xAxisID: 'xVal', pointRadius:0 },
+                { label: 'ROP (m/min)', borderColor: '#10b981', data: [], xAxisID: 'xVal', pointRadius:0 },
+                { label: 'SVE (MJ/m³)', borderColor: '#f59e0b', data: [], xAxisID: 'xVal', pointRadius:0 }
+            ]
+        },
+        options: {
+            indexAxis: 'y', // Y-axis becomes the independent variable (Depth)
+            responsive: true, maintainAspectRatio: false, animation: false,
+            scales: {
+                y: { reverse: true, title: {display:true, text:'Depth (m)'}, min:0, max:30 },
+                xVal: { position: 'top' }
+            }
+        }
+    });
+
+    // 2.3 Comparison Charts Configuration
+    const compConfig = (label, color) => ({
+        type: 'bar',
+        data: { labels: [], datasets: [{ label: label, backgroundColor: color, data: [] }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+    });
+
+    const compTimeChart = new Chart(document.getElementById('compTimeChart'), compConfig('Total Duration (sec)', '#3b82f6'));
+    const compEnergyChart = new Chart(document.getElementById('compEnergyChart'), compConfig('Total Energy (MJ)', '#f59e0b'));
+    const compScoreChart = new Chart(document.getElementById('compScoreChart'), compConfig('QA/QC Score (0-100)', '#10b981'));
+
+
+    // --- 3. Core Simulation & Control Algorithms ---
+
+    function getSoil(d) {
+        return CONFIG.soilLayers.find(l => d >= l.top && d < l.bottom) || CONFIG.soilLayers[2];
+    }
+
+    // ★ KEY ALGORITHM LOGIC ★
+    function runControlAlgorithm(currentAmp, currentSpeed, soilRes) {
+        let actionMsg = "";
+        let targetForce = simState.forceOutput;
+        
+        // Algorithm 1: Manual Operation
+        // Logic: Operators often maintain high power to ensure penetration, reacting only to over-current.
+        if (simState.algorithm === 'manual') {
+            if (currentAmp > 420) {
+                targetForce -= 100; // Reactive throttling
+                actionMsg = "Current Overload: Manually reducing force";
+            } else {
+                targetForce = 2200; // Tendency to keep high force
+                actionMsg = "Manual: Holding high power";
+            }
+        }
+        
+        // Algorithm 2: PID Closed-Loop
+        // Logic: Attempts to maintain a specific target current (e.g., 350A) rigidly.
+        else if (simState.algorithm === 'pid') {
+            const targetAmp = 350;
+            const err = targetAmp - currentAmp;
+            // Simple Proportional Control
+            targetForce += err * 2.0; 
+            actionMsg = `PID Control: Error ${err.toFixed(0)}`;
+        }
+        
+        // Algorithm 3: Adaptive Smart Control
+        // Logic: Optimizes Specific Vibro Energy (SVE). Saves energy in soft soil, applies power in hard soil.
+        else if (simState.algorithm === 'adaptive') {
+            // Soft Silt Zone: Low resistance. High force wastes energy.
+            if (soilRes < 40) {
+                if (currentSpeed > 1.2) targetForce -= 50; // Cruise mode if speed is sufficient
+                else targetForce = 1200;
+                actionMsg = "Soft Soil: Energy Saving Mode";
+            } 
+            // Dense Sand Zone: High resistance. Needs maximum liquefaction.
+            else if (soilRes > 100) {
+                targetForce = 2500;
+                actionMsg = "Dense Sand: Max Liquefaction Mode";
+            }
+            // Clay Zone: Balanced approach.
+            else {
+                // Seek target speed of 1.0 m/min
+                if (currentSpeed < 1.0) targetForce += 30;
+                else targetForce -= 20;
+                actionMsg = "Clay: Adaptive Balancing Mode";
+            }
+        }
+
+        // Mechanical Limits
+        return Math.max(500, Math.min(2500, targetForce));
+    }
+
+    function simulationStep() {
+        if (!simState.running || simState.finished) return;
+
+        const dt = 1; // Time step 1s
+        simState.time += dt;
+
+        // 1. Physics Environment
+        const soil = getSoil(simState.depth);
+        // Resistance model: Base + Depth Factor + Random Noise
+        let resistance = soil.resistanceBase + (simState.depth * 2) + (Math.random()*10 - 5);
+        
+        // 2. Control Execution
+        let lastAmp = simState.data.length > 0 ? parseFloat(simState.data[simState.data.length-1].c) : 0;
+        let lastSpd = simState.data.length > 0 ? parseFloat(simState.data[simState.data.length-1].s) : 0;
+        
+        simState.forceOutput = runControlAlgorithm(lastAmp, lastSpd, resistance);
+        
+        // 3. Equipment Response
+        // Current roughly proportional to resistance + force component
+        let current = (resistance * 1.5) + (simState.forceOutput * 0.08);
+        
+        // Penetration Speed (ROP)
+        let speed = (simState.forceOutput / (resistance * 8)); 
+        if (speed > 2.5) speed = 2.5; // Mechanical Limit
+        if (speed < 0) speed = 0;
+
+        // Specific Vibro Energy (SVE) Calculation
+        // SVE = Power / (Area * Speed) -> Approximated via Current / Speed
+        let sve = speed > 0.05 ? (current * 0.5 / speed) : 0; 
+        if(sve > 100) sve = 100; // Cap
+
+        // 4. State Update
+        let deltaDepth = (speed / 60) * dt * simState.speedFactor; // Apply speed factor
+        simState.depth += deltaDepth;
+
+        // 5. Data Logging
+        const dataPoint = {
+            t: simState.time,
+            d: simState.depth.toFixed(2),
+            c: current.toFixed(0),
+            s: speed.toFixed(2),
+            f: simState.forceOutput.toFixed(0),
+            e: sve.toFixed(1),
+            soil: soil.name
+        };
+        simState.data.push(dataPoint);
+
+        // 6. Completion Check
+        if (simState.depth >= CONFIG.pileLength) {
+            finishSimulation();
+        }
+
+        // 7. UI Update
+        updateUI(dataPoint);
+        if (simState.data.length % 3 === 0) updateCharts();
+    }
+
+    function finishSimulation() {
+        simState.finished = true;
+        simState.running = false;
+        clearInterval(timer);
+        document.getElementById('btnStart').innerText = "Construction Complete";
+        document.getElementById('btnStart').disabled = true;
+        
+        generateReport();
+        saveRunToHistory(); // Save for comparison
+    }
+
+    function updateUI(dp) {
+        document.getElementById('valDepth').innerHTML = `${dp.d} <span style="font-size:12px">m</span>`;
+        document.getElementById('valRate').innerHTML = `${dp.s} <span style="font-size:12px">m/min</span>`;
+        document.getElementById('valCurrent').innerHTML = `${dp.c} <span style="font-size:12px">A</span>`;
+        document.getElementById('valForce').innerHTML = `${dp.f} <span style="font-size:12px">kN</span>`;
+        document.getElementById('valSVE').innerHTML = `${dp.e} <span style="font-size:12px">MJ/m³</span>`;
+        document.getElementById('valSoil').innerText = dp.soil;
+        
+        // We get the message from internal logic, but since variables are local Scope in runControlAlgorithm,
+        // we update action description indirectly or rely on simple logic inference for UI display.
+        // For simplicity in this script, we update UI via inference from algorithm type:
+        const algo = document.getElementById('algoSelect').value;
+        let actionText = "-";
+        if(algo === 'manual') actionText = "Manual: Operator Judgment";
+        if(algo === 'pid') actionText = "PID: Tracking Target Amps";
+        if(algo === 'adaptive') {
+            if(parseFloat(dp.s) > 1.2) actionText = "Adaptive: Optimizing Energy";
+            else actionText = "Adaptive: Increasing Force";
+        }
+        document.getElementById('valAction').innerText = actionText;
+    }
+
+    function updateCharts() {
+        const labels = simState.data.map(p => p.t);
+        const depthData = simState.data.map(p => p.d);
+        
+        // Page 1
+        if(document.getElementById('page1').classList.contains('active')){
+            chartTime.data.labels = labels;
+            chartTime.data.datasets[0].data = depthData;
+            chartTime.data.datasets[1].data = simState.data.map(p => p.c);
+            chartTime.data.datasets[2].data = simState.data.map(p => p.s);
+            chartTime.data.datasets[3].data = simState.data.map(p => p.f);
+            chartTime.data.datasets[4].data = simState.data.map(p => p.e);
+            chartTime.update('none');
+        }
+
+        // Page 2 (Scatter style: Y=Depth)
+        if(document.getElementById('page2').classList.contains('active')){
+            const sample = simState.data.filter((_, i) => i % 10 === 0); // Downsampling
+            chartDepth.data.datasets[0].data = sample.map(p => ({x: p.c, y: p.d}));
+            chartDepth.data.datasets[1].data = sample.map(p => ({x: p.s, y: p.d}));
+            chartDepth.data.datasets[2].data = sample.map(p => ({x: p.e, y: p.d}));
+            chartDepth.update('none');
+        }
+    }
+
+    // --- 4. Report & Comparison Logic ---
+
+    function generateReport() {
+        const data = simState.data;
+        // Calculation
+        const totalEnergy = data.reduce((s, c) => s + parseFloat(c.c), 0) * 0.22 / 100; // Simulated MJ
+        const totalTime = simState.time; // Seconds
+        const avgSpeed = data.reduce((s, c) => s + parseFloat(c.s), 0) / data.length;
+        
+        // Scoring Logic (0-100)
+        let score = 70; 
+        if (simState.algorithm === 'adaptive') score += 25; // Bonus for Smart Algo
+        if (simState.algorithm === 'pid') score += 10;
+        if (avgSpeed < 0.5) score -= 10;
+        if (totalEnergy > 500) score -= 10; // Penalty for high energy
+
+        // Display
+        document.getElementById('reportPlaceholder').style.display = 'none';
+        document.getElementById('reportContent').style.display = 'grid';
+        document.getElementById('finalScore').innerText = score.toFixed(0);
+        document.getElementById('resEnergy').innerText = totalEnergy.toFixed(1) + " MJ";
+        document.getElementById('resTime').innerText = (totalTime / 60).toFixed(1) + " min";
+        document.getElementById('resSettlement').innerText = (300 / score).toFixed(1) + " mm"; 
+        document.getElementById('resBearing').innerText = (score * 80).toFixed(0) + " kN";
+
+        // Layer Analysis
+        const tbody = document.getElementById('layerAnalysisBody');
+        tbody.innerHTML = '';
+        CONFIG.soilLayers.forEach(l => {
+            const layerData = data.filter(d => d.d >= l.top && d.d < l.bottom);
+            if(layerData.length<1) return;
+            const avgSVE = layerData.reduce((s,c)=>s+parseFloat(c.e),0)/layerData.length;
+            tbody.innerHTML += `<tr><td>${l.top}-${l.bottom}m</td><td>${l.name}</td><td>${avgSVE.toFixed(1)}</td><td>${avgSVE>50?'High Energy (Inefficient)':'Optimal'}</td></tr>`;
+        });
+        
+        return { score, totalEnergy, totalTime };
+    }
+
+    function saveRunToHistory() {
+        const report = generateReport();
+        const algoName = document.querySelector(`#algoSelect option[value="${simState.algorithm}"]`).text;
+        
+        simState.historyRuns.push({
+            name: algoName,
+            time: report.totalTime,
+            energy: report.totalEnergy,
+            score: report.score
+        });
+        
+        updateComparisonCharts();
+    }
+
+    function updateComparisonCharts() {
+        const labels = simState.historyRuns.map(r => r.name);
+        
+        compTimeChart.data.labels = labels;
+        compTimeChart.data.datasets[0].data = simState.historyRuns.map(r => r.time);
+        compTimeChart.update();
+
+        compEnergyChart.data.labels = labels;
+        compEnergyChart.data.datasets[0].data = simState.historyRuns.map(r => r.energy);
+        compEnergyChart.update();
+
+        compScoreChart.data.labels = labels;
+        compScoreChart.data.datasets[0].data = simState.historyRuns.map(r => r.score);
+        compScoreChart.update();
+    }
+
+    // --- 5. Interaction ---
+
+    function toggleSim() {
+        if (simState.finished) return;
+        simState.algorithm = document.getElementById('algoSelect').value;
+        // Update badge
+        const badgeText = simState.algorithm === 'adaptive' ? 'SMART ADAPTIVE' : simState.algorithm.toUpperCase();
+        document.getElementById('badgeAlgo').innerText = badgeText;
+        
+        if (simState.running) {
+            simState.running = false;
+            clearInterval(timer);
+            document.getElementById('btnStart').innerText = "Resume Simulation";
+        } else {
+            simState.running = true;
+            timer = setInterval(simulationStep, 200);
+            document.getElementById('btnStart').innerText = "Pause Simulation";
+        }
+    }
+
+    function resetSim() {
+        simState.running = false;
+        simState.finished = false;
+        simState.time = 0;
+        simState.depth = 0;
+        simState.data = [];
+        clearInterval(timer);
+        
+        document.getElementById('btnStart').innerText = "Start Simulation";
+        document.getElementById('btnStart').disabled = false;
+        
+        // Reset Charts
+        chartTime.data.labels = [];
+        chartTime.data.datasets.forEach(d => d.data=[]);
+        chartTime.update();
+        chartDepth.data.datasets.forEach(d => d.data=[]);
+        chartDepth.update();
+        
+        document.getElementById('reportPlaceholder').style.display = 'flex';
+        document.getElementById('reportContent').style.display = 'none';
+        
+        updateUI({d:'0.00', s:'0.00', c:0, f:0, e:0, soil:'-'});
+    }
+
+    function switchTab(idx) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn')[idx-1].classList.add('active');
+        document.getElementById('page'+idx).classList.add('active');
+        if(idx===4) updateComparisonCharts();
+    }
+
+    document.getElementById('speedSlider').addEventListener('input', e => {
+        simState.speedFactor = parseInt(e.target.value);
+        document.getElementById('speedValue').innerText = e.target.value + 'x';
+    });
+</script>
+</body>
+</html>

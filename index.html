@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的小程序合集</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f9fb;
+      --card: #ffffff;
+      --text: #1f2933;
+      --muted: #52606d;
+      --accent: #2563eb;
+      --border: #e5e7eb;
+      --shadow: 0 10px 30px rgba(31, 41, 51, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #e0e7ff 0%, var(--bg) 35%, var(--bg) 100%);
+      color: var(--text);
+    }
+    header {
+      padding: 40px 20px 24px;
+      text-align: center;
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    p.lead { margin: 0; color: var(--muted); }
+    main { max-width: 1100px; margin: 0 auto; padding: 0 20px 40px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 15px 35px rgba(31, 41, 51, 0.12);
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+    .card p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      min-height: 38px;
+    }
+    .links {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: #fff;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.25);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn.secondary {
+      background: transparent;
+      color: var(--accent);
+      border-color: var(--accent);
+      box-shadow: none;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    footer {
+      margin-top: 32px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #111827;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --border: #1f2937;
+        --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      }
+      body { background: #0f172a; }
+      .btn { color: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>我的小程序合集</h1>
+    <p class="lead">集中入口，点开即可使用，方便分享和快速访问。</p>
+  </header>
+
+  <main>
+    <div class="grid">
+      <article class="card">
+        <h2>智能化打桩施工控制与决策系统（英文）</h2>
+        <p>打桩施工控制与决策辅助的小型应用（英文版）。</p>
+        <div class="links">
+          <a class="btn" href="./智能化打桩施工控制与决策系统V1-英文.html" target="_blank" rel="noopener">打开</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>智能化塔吊布置分析 V3</h2>
+        <p>塔吊布置方案分析与可视化的小型应用。</p>
+        <div class="links">
+          <a class="btn" href="./智能化塔吊布置分析V3.html" target="_blank" rel="noopener">打开</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>DCM 施工数据智能化分析系统</h2>
+        <p>施工数据分析与展示的小型应用。</p>
+        <div class="links">
+          <a class="btn" href="./DCM施工数据智能化分析系统.html" target="_blank" rel="noopener">打开</a>
+        </div>
+      </article>
+    </div>
+
+    <footer>
+      想要添加更多小程序？复制一张卡片，换上标题、描述和链接即可。
+    </footer>
+  </main>
+</body>
+</html>
+
+
